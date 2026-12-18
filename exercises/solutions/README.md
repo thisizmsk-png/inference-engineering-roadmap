@@ -88,7 +88,7 @@ to fix small problems on first compile. Their built-in checks tell you whether t
 | [block_manager.py](p5/block_manager.py) | 137, 139, 141 | Paged KV blocks with reference counts; reserved versus computed positions, with blocks published to the prefix cache only after their KV exists; chained block hashes, LRU eviction, failure without leaks | tested |
 | [detok.py](p5/detok.py) | 143 | Incremental UTF-8 detokenization and stop strings that never leak | tested |
 | [engine.py](p5/engine.py) | 130–145 | Asyncio HTTP/SSE engine with a mock model that reads its context back through the block table: 400 for requests that can never fit the KV pool, per-request failure isolation, continuous batching, paging, preemption by recompute, prefix caching, chunked prefill, stop token, metrics, cancellation, 429 backpressure, OpenAI-style `/v1/completions` | tested via `loadgen.py --selftest` and `python3 -m unittest test_engine` |
-| [loadgen.py](p5/loadgen.py) | 128, 146, 149–151 | Open- and closed-loop load, TTFT/TPOT/E2E percentiles, goodput, native and OpenAI APIs; `--selftest` checks the engine end to end | tested |
+| [loadgen.py](p5/loadgen.py) | 128, 146, 149–151 | Open- and closed-loop load with a seeded, fixed-length or replayed (JSONL) workload and token-id prompts; HTTP chunked decoding and an incremental SSE parser; success only on `[DONE]`; output tokens from server `usage` (chunk counts labelled as such); TTFT/TPOT/chunk-gap/E2E percentiles, goodput; `--selftest` checks the engine end to end | tested (`--selftest`, `python3 -m unittest test_loadgen`) |
 
 Measured during authoring with the mock model (`loadgen.py --selftest`): at 10 requests per
 second TTFT p99 was 34 ms; at 40 requests per second it rose to 449 ms and goodput (TTFT under

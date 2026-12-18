@@ -49,7 +49,10 @@ class Request:
     def __init__(self, prompt, max_tokens, stop_after=None):
         Request._next += 1
         self.id = Request._next
-        self.prompt = tokenize(prompt)
+        if isinstance(prompt, list):        # token ids (OpenAI-style), used for exact lengths
+            self.prompt = [int(t) % 50000 + 1 for t in prompt] or [1]
+        else:
+            self.prompt = tokenize(prompt)
         self.max_tokens = max_tokens
         self.stop_after = stop_after        # test hook: emit STOP_TOKEN after this many tokens
         self.out = []
@@ -269,6 +272,11 @@ async def handle(engine, reader, writer):
                         await writer.drain()
                         break                        # no [DONE]: the client must see a failure
                     if tok is None:
+                        if openai and (req_json.get("stream_options") or {}).get("include_usage"):
+                            usage = {"prompt_tokens": len(req.prompt), "completion_tokens": len(req.out),
+                                     "total_tokens": len(req.prompt) + len(req.out)}
+                            writer.write(b"data: " + json.dumps({"object": "text_completion", "choices": [],
+                                                                 "usage": usage}).encode() + b"\n\n")
                         writer.write(b"data: [DONE]\n\n")
                         await writer.drain()
                         break
