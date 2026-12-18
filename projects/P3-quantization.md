@@ -81,7 +81,7 @@ decision guide (Day 84), threats to validity and reproduction steps.
 
 ## Acceptance criteria
 
-- [ ] `calc.py` matches hand calculations for Llama-3-8B (8.03 B parameters, 128 KiB KV per token in bf16, about 4.9 ms bf16 decode bound on an H100) and warns when weights or the requested KV cache do not fit.
+- [ ] `calc.py` matches hand calculations for Llama-3-8B (8.03 B parameters, 128 KiB KV per token in bf16, about 4.6 ms bf16 decode bound on an H100 at 2048 context, counting the input embedding as a one-row lookup) and warns when weights or the requested KV cache do not fit.
 - [ ] Quantization code passes its round-trip and error-ordering tests, including int4 packing on an odd-length input.
 - [ ] The C++ engine runs with INT8 weights, and `results/` has the FP32 versus INT8 GEMV thread sweep and ms per token.
 - [ ] `results/ppl.md` compares fp32, int8, int4 (group 128), FP8 and KV-quantized variants under identical settings, with KL and top-1 agreement for at least one variant.

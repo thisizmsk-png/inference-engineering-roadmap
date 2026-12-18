@@ -48,7 +48,7 @@ stored weights `[in, out]` and split outputs across threads did not speed up at 
 
 | File | Day | What it shows | Status |
 |---|---|---|---|
-| [calc.py](p3/calc.py) | 64–69, 80, 89 | Parameters, KV bytes, decode and prefill lower bounds, critical batch, capacity warnings, MoE experts touched | tested |
+| [calc.py](p3/calc.py) | 64–69, 80, 89 | Resident vs multiplied vs read parameters (input embedding is a lookup), KV bytes, decode and prefill lower bounds, total-throughput upper bound, MoE experts touched at decode and prefill, capacity warnings | tested |
 | [quant.py](p3/quant.py) | 71–80 | Format decoding (fp32, fp16, bf16, E4M3, E5M2), int8/int4 at three granularities, int4 packing, outliers with decomposition and smoothing, FP8 simulation, activation-aware scaling | tested (`python3 quant.py`) |
 | [int8_gemv.cpp](p3/int8_gemv.cpp) | 76 | Weight-only INT8 GEMV with per-row scales versus FP32, across thread counts | tested |
 | [online_softmax.py](p3/online_softmax.py) | 85–86 | Online softmax, the merge rule, tiled attention matching naive attention (causal and not) | tested |
