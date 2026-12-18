@@ -95,8 +95,19 @@
   function isDone(d) { return !!S.done[d.id]; }
   function mvdDays() {
     var set = new Set();
-    Object.keys(S.log).forEach(function (k) { var e = S.log[k]; if (e && e.kind === 'mvd') set.add(e.day); });
+    Object.keys(S.log).forEach(function (k) { sessionsOf(k).forEach(function (e) { if (e.kind === 'mvd') set.add(e.day); }); });
     return set;
+  }
+
+  // Sessions by date and lesson: see js/logcore.js. S.log[date] is the date's best session.
+  var LOGC = window.IERMLog;
+  function sessionsOf(date) { return LOGC.sessionsOf(S.log, date); }
+  function upsertSession(date, entry) { return LOGC.upsertSession(S.log, date, entry); }
+  function removeSession(date, dayId) { LOGC.removeSession(S.log, date, dayId); }
+  function sessionToday(d) {
+    var e = null;
+    sessionsOf(today()).forEach(function (x) { if (x.day === d.id) e = x; });
+    return e;
   }
   function dayStatus(d, mvd) {
     if (isDone(d)) return 'done';
@@ -107,8 +118,8 @@
   var STATUS_TEXT = { done: 'Done', mvd: 'Minimum day logged', started: 'Started', todo: 'Not started' };
 
   function currentDay() {
-    var t = S.log[today()];
-    if (t && t.kind === 'full' && dayById.has(t.day)) return dayById.get(t.day);
+    var full = sessionsOf(today()).filter(function (x) { return x.kind === 'full' && dayById.has(x.day); });
+    if (full.length) return dayById.get(full[full.length - 1].day);
     for (var i = 0; i < days.length; i++) {
       if (S.settings.skipRamp && /^R/.test(days[i].id)) continue;
       if (!isDone(days[i])) return days[i];
@@ -141,13 +152,7 @@
 
   function logDay(d, kind) {
     var t = today();
-    var entry = S.log[t];
-    var minutes = kind === 'full' ? d.minutes : d.minMinutes;
-    if (!entry || (entry.kind === 'mvd' && kind === 'full') || entry.day === d.id) {
-      S.log[t] = { day: d.id, kind: kind, minutes: minutes };
-    } else if (kind === 'full') {
-      entry.minutes = (entry.minutes || 0) + minutes;
-    }
+    upsertSession(t, { day: d.id, kind: kind, minutes: kind === 'full' ? d.minutes : d.minMinutes, source: 'app', loggedAt: new Date().toISOString() });
     if (kind === 'full') {
       S.done[d.id] = t;
       enrollDay(d);
@@ -157,7 +162,7 @@
   function unlogDay(d) {
     var t = today();
     delete S.done[d.id];
-    if (S.log[t] && S.log[t].day === d.id) delete S.log[t];
+    removeSession(t, d.id);
     save();
   }
 
@@ -556,7 +561,8 @@
 
   function logPanel(d) {
     var t = today();
-    var entry = S.log[t];
+    var mine = sessionToday(d);
+    var others = sessionsOf(t).filter(function (x) { return x.day !== d.id; });
     var next = days[d.idx + 1];
     if (isDone(d)) {
       return '<div id="log-result" tabindex="-1" class="notice"><p><strong>Done on ' + esc(fmtDate(S.done[d.id])) + '.</strong>' +
@@ -566,16 +572,16 @@
     }
     var intro = '<p class="section-note">Log the full day when every step is done. On a bad day, do the minimum viable day and log that instead: your streak only needs something every day.</p>';
     var already = '';
-    if (entry && entry.kind === 'mvd' && entry.day === d.id) {
+    if (mine && mine.kind === 'mvd') {
       already = '<div id="log-result" tabindex="-1" class="notice"><p><strong>Minimum viable day logged for today.</strong> Your streak is safe. Come back to finish the full day; logging it replaces today’s minimum entry.</p></div>';
-    } else if (entry) {
-      var other = dayById.get(entry.day);
-      already = '<div id="log-result" tabindex="-1" class="notice"><p>You already logged today' + (other ? ' (' + esc(dayName(other)) + ')' : '') + '. Logging this day too adds its time to today.</p></div>';
+    } else if (others.length) {
+      var other = dayById.get(others[others.length - 1].day);
+      already = '<div id="log-result" tabindex="-1" class="notice"><p>You already logged today' + (other ? ' (' + esc(dayName(other)) + ')' : '') + '. Logging this day too records it as another lesson for today.</p></div>';
     }
     return intro + already +
       '<div class="btn-row" style="margin-top:.9rem">' +
       '<button type="button" class="btn primary" data-action="log-full">Log full day (' + mins(d.minutes) + ')</button>' +
-      (entry && entry.kind === 'mvd' && entry.day === d.id
+      (mine && mine.kind === 'mvd'
         ? '<button type="button" class="btn link" data-action="unlog">Undo today’s log</button>'
         : '<button type="button" class="btn" data-action="log-mvd">Log minimum viable day (' + mins(d.minMinutes) + ')</button>') +
       '</div>';
@@ -598,10 +604,9 @@
       '</ol><div class="btn-row"><button type="button" class="btn" data-action="onboarded">Got it</button>' +
       '<span class="section-note">Press <kbd>?</kbd> any time for keyboard shortcuts.</span></div></section>';
   }
-  function mvdLoggedFor(d) { var e = S.log[today()]; return !!(e && e.kind === 'mvd' && e.day === d.id); }
+  function mvdLoggedFor(d) { var e = sessionToday(d); return !!(e && e.kind === 'mvd'); }
   function dayToolbar(d) {
-    var e = S.log[today()];
-    var mvdToday = e && e.kind === 'mvd' && e.day === d.id;
+    var mvdToday = mvdLoggedFor(d);
     var label = isDone(d) ? 'Open as a session' : stepsDone(d).length ? 'Resume session' : 'Start session';
     return '<div class="day-toolbar">' +
       '<a class="btn primary" id="start-session" href="#/day/' + esc(d.id) + '/session/' + sessionResume(d) + '">' + label + '</a>' +
@@ -901,7 +906,7 @@
     var doneN = days.filter(isDone).length;
     var dates = logDates();
     var mvdN = dates.filter(function (k) { return S.log[k].kind === 'mvd'; }).length;
-    var minutes = dates.reduce(function (a, k) { return a + (S.log[k].minutes || 0); }, 0);
+    var minutes = dates.reduce(function (a, k) { return a + sessionsOf(k).reduce(function (b, x) { return b + (x.minutes || 0); }, 0); }, 0);
     var t = today();
 
     // calendar: the last 10 weeks, Monday first
@@ -916,16 +921,18 @@
         if (dt > t) { rows += '<td></td>'; continue; }
         var e = S.log[dt];
         var st = e ? (e.kind === 'full' ? 'done' : 'mvd') : 'todo';
-        var label = fmtDate(dt, { weekday: 'long', month: 'long', day: 'numeric' }) + ': ' + (e ? (e.kind === 'full' ? 'full day' : 'minimum viable day') + ', Day ' + e.day : 'no study logged') + (dt === t ? ' (today)' : '');
+        var label = fmtDate(dt, { weekday: 'long', month: 'long', day: 'numeric' }) + ': ' + (e ? sessionsOf(dt).map(function (x) { return (x.kind === 'full' ? 'full day' : 'minimum viable day') + ', Day ' + x.day; }).join('; ') : 'no study logged') + (dt === t ? ' (today)' : '');
         rows += '<td><span class="cell" data-s="' + st + '"' + (dt === t ? ' data-today' : '') + ' aria-hidden="true"></span><span class="sr-only">' + esc(label) + '</span></td>';
       }
       rows += '</tr>';
     }
 
-    var history = dates.slice().reverse().slice(0, 30).map(function (k) {
-      var e = S.log[k], d = dayById.get(e.day);
+    var rowsH = [];
+    dates.slice().reverse().forEach(function (k) { sessionsOf(k).forEach(function (e) { rowsH.push({ date: k, e: e }); }); });
+    var history = rowsH.slice(0, 30).map(function (r) {
+      var k = r.date, e = r.e, d = dayById.get(e.day);
       return '<tr><td>' + esc(fmtDate(k)) + '</td><td>' + (d ? dayLink(d, 'Day ' + esc(d.id)) : esc(e.day)) + '</td><td>' + (e.kind === 'full' ? 'Full day' : 'Minimum viable day') + '</td><td style="text-align:right">' + (e.minutes || 0) + '</td>' +
-        '<td><button type="button" class="btn small link" data-action="remove-log" data-date="' + esc(k) + '">Remove<span class="sr-only"> entry for ' + esc(fmtDate(k)) + '</span></button></td></tr>';
+        '<td><button type="button" class="btn small link" data-action="remove-log" data-date="' + esc(k) + '" data-day="' + esc(e.day) + '">Remove<span class="sr-only"> Day ' + esc(e.day) + ' on ' + esc(fmtDate(k)) + '</span></button></td></tr>';
     }).join('');
 
     var cur = currentDay();
@@ -946,7 +953,7 @@
         ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (x) { return '<th scope="col">' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div></section>' +
 
         '<div class="grid-2 section">' +
-        '<section aria-labelledby="past-h" class="stack"><h2 id="past-h">Log a past day</h2><p class="section-note">Forgot to log? Add it here. One entry per date; a new entry replaces the old one.</p>' +
+        '<section aria-labelledby="past-h" class="stack"><h2 id="past-h">Log a past day</h2><p class="section-note">Forgot to log? Add it here. A date can hold several lessons; logging the same lesson again keeps the better result.</p>' +
         '<form id="past-form" class="stack" novalidate>' +
           '<div class="field"><label for="past-date">Date</label><input type="date" id="past-date" required max="' + t + '" value="' + addDays(t, -1) + '" aria-describedby="past-error"></div>' +
           '<div class="field"><label for="past-day">Course day</label><select id="past-day">' + opts + '</select></div>' +
@@ -969,7 +976,7 @@
           }).join('') + '</fieldset></section></div>' +
 
         '<section class="section" aria-labelledby="hist-h"><h2 id="hist-h">Log history</h2>' +
-        (history ? '<div class="table-wrap"><table><caption class="sr-only">Most recent 30 log entries</caption><thead><tr><th scope="col">Date</th><th scope="col">Day</th><th scope="col">Logged</th><th scope="col" style="text-align:right">Minutes</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>' + history + '</tbody></table></div>'
+        (history ? '<div class="table-wrap"><table><caption class="sr-only">Most recent 30 logged lessons</caption><thead><tr><th scope="col">Date</th><th scope="col">Day</th><th scope="col">Logged</th><th scope="col" style="text-align:right">Minutes</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>' + history + '</tbody></table></div>'
           : '<div class="empty"><p>No entries yet. Log a day from its page, or add a past day above.</p></div>') + '</section>',
     };
   }
@@ -1276,9 +1283,11 @@
       rerender(fromBar ? '#quick-mvd' : '#log');
     } else if (a === 'remove-log') {
       var date = b.getAttribute('data-date');
-      var entry = S.log[date];
-      if (entry && window.confirm('Remove the log entry for ' + fmtDate(date) + '?')) {
-        delete S.log[date];
+      var rmDay = b.getAttribute('data-day');
+      var entry = null;
+      sessionsOf(date).forEach(function (x) { if (x.day === rmDay) entry = x; });
+      if (entry && window.confirm('Remove Day ' + rmDay + ' from the log for ' + fmtDate(date) + '?')) {
+        removeSession(date, rmDay);
         if (entry.kind === 'full' && S.done[entry.day] === date) delete S.done[entry.day];
         save();
         announce('Entry removed.');
@@ -1395,7 +1404,7 @@
       dateInput.removeAttribute('aria-invalid');
       var d = dayById.get(document.getElementById('past-day').value);
       var kind = f.querySelector('input[name="past-kind"]:checked').value;
-      S.log[date] = { day: d.id, kind: kind, minutes: kind === 'full' ? d.minutes : d.minMinutes };
+      upsertSession(date, { day: d.id, kind: kind, minutes: kind === 'full' ? d.minutes : d.minMinutes, source: 'app', loggedAt: new Date().toISOString() });
       if (kind === 'full' && !S.done[d.id]) { S.done[d.id] = date; enrollDay(d); }
       save();
       announce('Logged ' + (kind === 'full' ? 'a full day' : 'a minimum viable day') + ' for ' + fmtDate(date) + '.');
@@ -1492,21 +1501,8 @@
   }
 
   // ---- work log: ierm.log.v1 (logs/schema.json), one JSON object per line, oldest first ----
-  var LOG_RANK = { missed: 0, mvd: 1, full: 2 };
-  var LOG_KNOWN = ['v', 'date', 'day', 'outcome', 'kind', 'minutes', 'built', 'blockers', 'confidence', 'selfCheck', 'notes', 'source', 'loggedAt'];
-  function logLines() {
-    return logDates().map(function (date) {
-      var e = S.log[date];
-      var o = { v: 1, date: date, day: e.day, outcome: e.kind, minutes: Math.max(0, Math.round(e.minutes || 0)),
-        built: e.built || '', blockers: e.blockers || '', confidence: e.confidence == null ? null : e.confidence,
-        selfCheck: e.selfCheck || null };
-      if (e.notes) o.notes = e.notes;
-      o.source = e.source || 'app';
-      o.loggedAt = e.loggedAt || new Date().toISOString();
-      Object.keys(e).forEach(function (k) { if (LOG_KNOWN.indexOf(k) < 0) o[k] = e[k]; }); // keep unknown keys
-      return JSON.stringify(o);
-    }).join('\n') + '\n';
-  }
+  function logLines() { return LOGC.exportLines(S.log, new Date().toISOString()); }
+  function dayForLog(id) { return dayById.get(id) || null; }
   function exportLog() {
     var url = URL.createObjectURL(new Blob([logLines()], { type: 'application/x-ndjson' }));
     var a = document.createElement('a');
@@ -1518,47 +1514,16 @@
     window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     announce('Work log downloaded as log.jsonl.');
   }
-  // Returns a normalised entry or a reason string.
-  function parseLogLine(line) {
-    var o;
-    try { o = JSON.parse(line); } catch (e) { return 'not JSON'; }
-    if (!o || typeof o !== 'object' || o.v !== 1) return 'not a v1 entry';
-    if (typeof o.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(o.date)) return 'bad date';
-    if (!(o.outcome in LOG_RANK)) return 'bad outcome';
-    if (o.outcome === 'missed') return 'missed';
-    var d = dayById.get(String(o.day));
-    if (!d) return 'unknown day';
-    var e = { day: d.id, kind: o.outcome,
-      minutes: Number.isInteger(o.minutes) && o.minutes >= 0 && o.minutes <= 1440 ? o.minutes : (o.outcome === 'full' ? d.minutes : d.minMinutes) };
-    Object.keys(o).forEach(function (k) { if (['v', 'date', 'day', 'outcome', 'minutes'].indexOf(k) < 0) e[k] = o[k]; });
-    if (!(Number.isInteger(e.confidence) && e.confidence >= 1 && e.confidence <= 5)) e.confidence = null;
-    if (!(e.selfCheck && Number.isInteger(e.selfCheck.correct) && Number.isInteger(e.selfCheck.total) && e.selfCheck.total >= 1 && e.selfCheck.correct >= 0 && e.selfCheck.correct <= e.selfCheck.total)) e.selfCheck = null;
-    return { date: o.date, entry: e };
-  }
   function importLog(file) {
     var status = document.getElementById('import-log-status');
     var reader = new FileReader();
     reader.onload = function () {
-      var lines = String(reader.result).replace(/^\uFEFF/, '').split(/\r?\n/).filter(function (l) { return l.trim(); });
-      var added = 0, upgraded = 0, kept = 0, missed = 0, bad = 0;
-      lines.forEach(function (line) {
-        var r = parseLogLine(line);
-        if (r === 'missed') { missed++; return; }
-        if (typeof r === 'string') { bad++; return; }
-        var cur = S.log[r.date];
-        if (!cur) { S.log[r.date] = r.entry; added++; }
-        else if (LOG_RANK[r.entry.kind] > LOG_RANK[cur.kind]) { S.log[r.date] = Object.assign({}, cur, r.entry); upgraded++; }
-        else {
-          // Same or lower result: keep ours, but fill details we lack (confidence, notes and so on).
-          if (cur.day === r.entry.day) Object.keys(r.entry).forEach(function (k) { if (cur[k] == null || cur[k] === '') cur[k] = r.entry[k]; });
-          kept++;
-        }
-        if (r.entry.kind === 'full' && !S.done[r.entry.day]) { S.done[r.entry.day] = r.date; enrollDay(dayById.get(r.entry.day)); }
-      });
+      var r = LOGC.importText(S.log, reader.result, dayForLog);
+      r.full.forEach(function (f) { if (!S.done[f.day]) { S.done[f.day] = f.date; enrollDay(dayById.get(f.day)); } });
       save();
-      var msg = 'Imported ' + plural(added, 'new entry', 'new entries') + (upgraded ? ', upgraded ' + upgraded : '') +
-        (kept ? ', kept ' + kept + ' already logged' : '') + (missed ? ', skipped ' + missed + ' missed' : '') +
-        (bad ? ', skipped ' + plural(bad, 'invalid line', 'invalid lines') : '') + '.';
+      var msg = 'Imported ' + plural(r.added, 'new entry', 'new entries') + (r.upgraded ? ', upgraded ' + r.upgraded : '') +
+        (r.kept ? ', kept ' + r.kept + ' already logged' : '') + (r.missed ? ', skipped ' + r.missed + ' missed' : '') +
+        (r.bad ? ', skipped ' + plural(r.bad, 'invalid line', 'invalid lines') : '') + '.';
       announce(msg);
       rerender('#worklog-h');
       document.getElementById('import-log-status').textContent = msg;

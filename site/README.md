@@ -29,7 +29,10 @@ storage. The Markdown pages in `days/` remain the source of truth and work witho
 - **Work log**: *Download log (log.jsonl)* writes your study log in the format of
   `logs/schema.json`, the same file `node tools/log.mjs` keeps in `logs/<your-handle>/`.
   *Import log.jsonl* merges one back in: per date the best result wins (full day over minimum
-  viable day), nothing is removed, and "missed" lines are skipped.
+  viable day), nothing is removed, and "missed" lines are skipped. A date can hold several
+  lessons (a catch-up day doing R1 and R2): each keeps its own line, minutes and details.
+  Tests for this logic, including a round trip through the command-line tool:
+  `node --test site/test/logcore.test.mjs`.
 
 ## Rebuilding the data
 
