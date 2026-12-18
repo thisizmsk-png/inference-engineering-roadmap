@@ -293,6 +293,6 @@ function linkHtml(url, textHtml, opts) {
   const r = opts.link ? opts.link(url, { textHtml }) : { href: url };
   if (r.html) return r.html;
   const external = /^https?:/i.test(r.href);
-  const attrs = external ? ' rel="noopener noreferrer" class="ext"' : '';
-  return `<a href="${escapeHtml(r.href)}"${attrs}>${textHtml}</a>`;
+  if (!external) return `<a href="${escapeHtml(r.href)}">${textHtml}</a>`;
+  return `<a href="${escapeHtml(r.href)}" target="_blank" rel="noopener noreferrer" class="ext">${textHtml}<span class="sr-only"> (opens in a new tab)</span></a>`;
 }

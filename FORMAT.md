@@ -144,6 +144,55 @@ number and minutes. Anything indented under a step (sub-bullets, code, links) be
 - Between 3 and 7 steps. Readers on GitHub tick boxes in their own fork; the app
   tracks the same steps locally.
 
+#### Materials in steps
+
+A learner never scrolls to Sources to find what a step means. Every step that uses something
+outside the page links it **inline, in that step**, at the words where it is needed. Sources
+stays as the bibliography (with access dates); the step is where the click happens.
+
+1. **Link the material inline.** Link text names the work *and the exact part*: lecture number
+   and title, chapter or §, section heading, page range or timestamp.
+2. **Link the deepest URL that exists**: the section anchor (`#…`), the chapter's own page, a
+   video timestamp (`?t=754` or `&t=754`), or `#page=N` for a PDF.
+3. **Say what to do with it and where to stop**: a verb, the scope and a stop point ("read only
+   §2.2", "watch 12:30 to 25:00", "type every command as you go", "skip the exercises").
+4. **List the same page in Sources.** The step URL's host and path (query and `#fragment`
+   ignored) must match a Sources entry, which carries `accessed YYYY-MM-DD`. Do not repeat the
+   access date in the step.
+5. **Link the repository too**: starter files in `exercises/`, and `[exercise](#exercise)` or
+   `[self-check](#self-check)` when a step points at a section of the same day.
+6. **Print-only books**: link the publisher's page for the book (also in Sources) and give the
+   chapter and pages in the link text.
+
+```markdown
+- [ ] **Step 1 · 15 min** Open [The Missing Semester, lecture 1 "Course overview + the shell"](https://missing.csail.mit.edu/2020/course-shell/) and read from [Using the shell](https://missing.csail.mit.edu/2020/course-shell/#using-the-shell) to the end of [Connecting programs](https://missing.csail.mit.edu/2020/course-shell/#connecting-programs), typing every command. Skip the exercises for now.
+- [ ] **Step 3 · 10 min** Write a `.gitignore`; for the pattern syntax read [Pro Git §2.2, "Ignoring Files"](https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository#_ignoring), only that subsection.
+```
+
+Not like this: "Work through the shell lecture of MIT's Missing Semester" with the link only
+under Sources, or "Read chapter 4 of the book" with no link.
+
+**Converting an existing day, mechanically:** for each step, find the material it names in
+Sources; turn that name into a link with a precise pointer (rules 1 and 2); add the scope and
+stop point (rule 3); if the deep URL has a different path from the Sources entry, add it to
+Sources as well (rule 4). Then run `node tools/check.mjs --partial`: every step still missing a
+link is listed by file and line.
+
+**What the checker flags** (an error, or a warning with `--partial`):
+
+- a step that tells the learner to *read, re-read, watch, work through, skim, study, listen
+  to, go through* or *follow along with* something, at the start of a clause, and links
+  nothing (your own work is exempt: "re-read your notes", "read the output");
+- a step that names a work listed in Sources (for example "Missing Semester", "Best Practices
+  Guide") without linking that site inline;
+- a step that links an external page Sources does not list.
+
+**What the generator does with it:** `node tools/build.mjs` collects every material the steps
+link (one line per page per step) into a **Today's materials** list at the end of the
+`nav:top` block, so a reader on GitHub sees all of the day's clickable materials under the
+title. The learner app shows the same materials as a card with one-click Open buttons and an
+Open button on each step.
+
 ### Exercise
 
 What to build or solve, and how the learner knows it is done. Optional sub-heading
@@ -185,8 +234,10 @@ One short paragraph and a relative link to the project section it advances, for 
 
 ### Sources
 
-A list. Every external link carries an access date in the form `accessed YYYY-MM-DD` on the
-same line. Books are cited with chapter pointers and no quoted text.
+The bibliography: every work the day uses, including every page a step links inline (see
+"Materials in steps"). A list. Every external link carries an access date in the form
+`accessed YYYY-MM-DD` on the same line. Books are cited with chapter pointers and no quoted
+text.
 
 ```markdown
 - [CUDA C++ Programming Guide, §5.3](https://docs.nvidia.com/cuda/cuda-c-programming-guide/), accessed 2026-12-18
@@ -267,7 +318,7 @@ checkable by the learner (a test passes, a number is measured, a file exists).
 
 | Marker pair | Where | Generator writes |
 |---|---|---|
-| `<!-- nav:top:start -->` / `<!-- nav:top:end -->` | every day, under the H1 | breadcrumb (Course map › Phase › Week), previous / next, time and builds-on |
+| `<!-- nav:top:start -->` / `<!-- nav:top:end -->` | every day, under the H1 | breadcrumb (Course map › Phase › Week), previous / next, time and builds-on, then **Today's materials** |
 | `<!-- nav:bottom:start -->` / `<!-- nav:bottom:end -->` | every day, last lines | previous / up / next |
 | `<!-- phase-days:start -->` / `<!-- phase-days:end -->` | phase READMEs | table of the phase's days |
 | `<!-- start-here:start -->` / `<!-- start-here:end -->` | `README.md` (optional) | the first-week path and a link to the map |
@@ -279,5 +330,7 @@ Do not write inside them; the next build overwrites it. Write anything you like 
 
 - No emoji in headings. No raw HTML other than `<details>`, `<summary>` and `<br>`.
 - Relative links only for files in this repository; every link and `#anchor` must resolve.
-- External links use `https://` and carry `accessed YYYY-MM-DD`.
+- External links use `https://` and carry `accessed YYYY-MM-DD`. Exception: links inside
+  Steps take their date from the matching Sources entry, and the generated blocks copy them.
+- Steps link their materials inline ("Materials in steps", §3).
 - No images that load from outside the repository.

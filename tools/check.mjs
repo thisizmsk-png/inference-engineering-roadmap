@@ -10,7 +10,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadCourse, walk, toPosix, collectAnchors, isRamp, orderKey, parseFrontMatter } from './lib/course.mjs';
+import { loadCourse, walk, toPosix, collectAnchors, isRamp, orderKey, parseFrontMatter, findMarkers, mdLinks, isExternalUrl, urlKey, sourceName } from './lib/course.mjs';
+import { inlineToText } from './lib/md.mjs';
 import { build } from './build.mjs';
 import { contrastReport } from './lib/contrast.mjs';
 
@@ -91,6 +92,62 @@ if (course.days.length) {
   }
 }
 
+// ---- Steps carry their own materials (FORMAT.md §3, "Materials in steps") -------------------
+
+const resLevel = args.partial ? 'warn' : 'error';
+const exemptDate = new Map(); // file -> Set(line): access dates live in Sources, not on these lines
+const RES_VERB = /(?:^|[.;:!?(]\s*|\bthen\s+|\band\s+|\bfirst\s+)(read|re-read|reread|watch|work through|skim|study|listen to|go through|follow along with)\s+([^.;:!?]*)/gi;
+const OWN_WORK = /^(your|my|own|back|over|aloud|it|this|that|them|these|those|what|how|why|each|every|both|all|any|today|yesterday|tomorrow|again|the (exercise|self-check|outcome|steps?|answers?|output|results?|errors?|warnings?|diff|log|notes?|code|source|profile|report|assembly|disassembly|recall|questions?|trace|table|numbers?|summary|plan|brief|milestone|acceptance|program|file|function|kernel|benchmark|test|tests|commit|message|man page))\b/i;
+const STOP = new Set(['with', 'from', 'into', 'your', 'that', 'this', 'what', 'about', 'guide', 'docs', 'documentation', 'chapter', 'section', 'part', 'edition', 'reference', 'manual', 'paper', 'blog', 'post', 'book', 'course', 'lecture', 'notes', 'page', 'pages', 'introduction', 'overview']);
+const plainOf = (s) => inlineToText(s).toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').trim();
+const nameBigrams = (name) => {
+  const w = plainOf(name).split(' ').filter(Boolean);
+  const out = [];
+  for (let k = 0; k + 1 < w.length; k++) {
+    if (w[k].length >= 4 && w[k + 1].length >= 4 && !STOP.has(w[k]) && !STOP.has(w[k + 1])) out.push(`${w[k]} ${w[k + 1]}`);
+  }
+  return out;
+};
+const hostOf = (u) => { try { return new URL(u).host.toLowerCase(); } catch { return ''; } };
+
+for (const d of course.days) {
+  const ex = new Set();
+  exemptDate.set(d.file, ex);
+  const mk = findMarkers(d.text).found['nav:top'];
+  if (mk) for (let k = mk.start; k <= mk.end; k++) ex.add(k + 1);
+  const sec = d.sections.Steps;
+  if (!sec) continue;
+  for (let k = 1; k <= sec.lines.length; k++) ex.add(sec.line + k);
+
+  const sources = d.sections.Sources
+    ? mdLinks(d.sections.Sources.lines.join('\n')).filter((l) => isExternalUrl(l.url)).map((l) => ({ ...l, key: urlKey(l.url), host: hostOf(l.url), name: sourceName(l.text) }))
+    : [];
+  const sourceKeys = new Set(sources.map((s) => s.key));
+  for (const s of d.steps) {
+    const links = mdLinks(s.md).filter((l) => !/GLOSSARY\.md/.test(l.url));
+    const ext = links.filter((l) => isExternalUrl(l.url));
+    for (const l of ext) {
+      if (!sourceKeys.has(urlKey(l.url))) add(d.file, s.line, `Step ${s.n} links ${l.url} but Sources does not list it; add it there with "accessed YYYY-MM-DD"`, resLevel);
+    }
+    const plain = inlineToText(s.md.replace(/`[^`]*`/g, ' '));
+    if (!links.length) {
+      for (const m of plain.matchAll(RES_VERB)) {
+        if (OWN_WORK.test(m[2].trim())) continue;
+        add(d.file, s.line, `Step ${s.n} says "${m[1]} ${m[2].trim().split(/\s+/).slice(0, 5).join(' ')}" but links nothing; link the material inline with a precise pointer`, resLevel);
+        break;
+      }
+    }
+    const text = ` ${plainOf(s.md)} `;
+    for (const src of sources) {
+      const hit = nameBigrams(src.name).find((b) => text.includes(` ${b} `));
+      if (hit && !ext.some((l) => hostOf(l.url) === src.host)) {
+        add(d.file, s.line, `Step ${s.n} names "${src.name}" (listed in Sources) without linking it inline`, resLevel);
+        break;
+      }
+    }
+  }
+}
+
 // ---- Markdown hygiene: links, anchors, sources, raw HTML ----------------------------------
 
 const anchorCache = new Map();
@@ -138,7 +195,7 @@ for (const f of mdFiles) {
       if (/^[a-z][a-z0-9+.-]*:/i.test(url)) {
         if (bang) add(f, ln, `image loads from outside the repository: ${url}`);
         if (!/^https:\/\//i.test(url)) add(f, ln, `external link must use https: ${url}`);
-        if (strictSources && !/accessed \d{4}-\d{2}-\d{2}/.test(line)) add(f, ln, `external link without "accessed YYYY-MM-DD": ${url}`, dayFiles.has(f) ? 'error' : 'warn');
+        if (strictSources && !exemptDate.get(f)?.has(ln) && !/accessed \d{4}-\d{2}-\d{2}/.test(line)) add(f, ln, `external link without "accessed YYYY-MM-DD": ${url}`, dayFiles.has(f) ? 'error' : 'warn');
         continue;
       }
       const [p, hash] = url.split('#');
@@ -149,7 +206,7 @@ for (const f of mdFiles) {
     }
     // bare external URLs in prose (GitHub autolinks them)
     const bare = line.replace(LINK, '').match(/\bhttps?:\/\/\S+/g) || [];
-    for (const u of bare) if (strictSources && !/accessed \d{4}-\d{2}-\d{2}/.test(line)) add(f, ln, `external URL without "accessed YYYY-MM-DD": ${u}`, dayFiles.has(f) ? 'error' : 'warn');
+    for (const u of bare) if (strictSources && !exemptDate.get(f)?.has(ln) && !/accessed \d{4}-\d{2}-\d{2}/.test(line)) add(f, ln, `external URL without "accessed YYYY-MM-DD": ${u}`, dayFiles.has(f) ? 'error' : 'warn');
   });
 }
 

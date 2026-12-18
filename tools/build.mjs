@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadCourse, replaceMarker, findMarkers, isRamp, toPosix, stripMarkerContent } from './lib/course.mjs';
+import { loadCourse, replaceMarker, findMarkers, isRamp, toPosix, stripMarkerContent, stepResources } from './lib/course.mjs';
 import { renderMarkdown, renderInline, escapeHtml, githubSlug, createSlugger } from './lib/md.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -70,6 +70,28 @@ function mapAnchors(course) {
   return out;
 }
 
+// A repository link is a course page (not "material") when it points at Markdown outside exercises/.
+export function coursePageTest(d) {
+  return (url) => {
+    const p = url.split('#')[0];
+    if (!p) return true;
+    const abs = toPosix(path.resolve(path.dirname(d.file), decodeURIComponent(p)));
+    return abs.endsWith('.md') && !abs.includes('/exercises/');
+  };
+}
+
+// "Today's materials": every resource the steps link, so a reader can open them from the top.
+function materials(d) {
+  const lines = [];
+  for (const s of d.steps) {
+    for (const r of stepResources(s.md, coursePageTest(d))) {
+      lines.push(`- **Step ${s.n}** · ${r.action || 'Open'} [${r.text}](${r.url}) · ${s.minutes} min`);
+    }
+  }
+  if (!lines.length) return '**Today\'s materials:** nothing to open outside this page; everything is in the steps.';
+  return ['**Today\'s materials** (each one is also linked in its step):', '', ...lines].join('\n');
+}
+
 function dayNav(course, idx, anchors, d) {
   const { phaseByN, byId, projById } = idx;
   const mapFile = path.join(course.root, 'COURSE-MAP.md');
@@ -104,6 +126,8 @@ function dayNav(course, idx, anchors, d) {
     `On this page: ${sections.join(' · ')}`,
     '',
     pn.join(' · '),
+    '',
+    materials(d),
   ].join('\n');
 
   const bottom = [
@@ -247,7 +271,13 @@ function siteData(course, idx, siteDir) {
     const sec = (name) => d.sections[name] ? md(d.sections[name].lines.join('\n'), d.file, { slugger: slug }) : '';
     const sections = {};
     for (const [name, key] of Object.entries(sectionKeys)) if (d.sections[name]) sections[key] = sec(name);
-    const steps = d.steps.map((s) => ({ n: s.n, minutes: s.minutes, html: md(s.md, d.file).replace(/^<p>([\s\S]*?)<\/p>/, '$1') }));
+    const linker = makeLinker(course, idx, siteDir, d.file, gloss);
+    const steps = d.steps.map((s) => ({
+      n: s.n, minutes: s.minutes, html: md(s.md, d.file).replace(/^<p>([\s\S]*?)<\/p>/, '$1'),
+      resources: stepResources(s.md, coursePageTest(d)).map((r) => ({
+        href: linker(r.url, { textHtml: '' }).href || r.url, label: r.label, action: r.action, external: r.external,
+      })),
+    }));
     const qa = (c) => ({ n: c.n, q: md(c.qmd, d.file).replace(/^<p>([\s\S]*?)<\/p>$/, '$1'), a: md(c.amd, d.file) });
     const checks = d.checks.map(qa);
     const recall = d.recall.map(qa);

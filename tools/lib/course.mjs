@@ -196,6 +196,51 @@ export function parseSelfCheck(section) {
   return { checks, problems };
 }
 
+// ---- links and step resources ------------------------------------------------------------
+
+const MD_LINK = /(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
+
+// Inline links in a Markdown fragment, ignoring images and code spans.
+export function mdLinks(src) {
+  const clean = String(src).replace(/(`+)[\s\S]*?\1/g, (m) => ' '.repeat(m.length));
+  return [...clean.matchAll(MD_LINK)].filter((m) => !m[1]).map((m) => ({ text: m[2], url: m[3], index: m.index }));
+}
+
+export const isExternalUrl = (u) => /^[a-z][a-z0-9+.-]*:/i.test(u);
+
+// Host + path, lowercased, without query, fragment or trailing slash: the identity of a source.
+export function urlKey(u) {
+  try {
+    const x = new URL(u);
+    return `${x.host}${x.pathname}`.replace(/\/+$/, '').toLowerCase();
+  } catch { return String(u).toLowerCase(); }
+}
+
+// The work's name in a Sources entry: link text up to the first comma, section sign, colon or bracket.
+export function sourceName(text) {
+  return inlineToText(text).split(/[,§:;(\[|"“]/)[0].trim();
+}
+
+// Links that count as a step's materials: external pages and repository files that are not
+// course pages (days, glossary, course map, phase overviews). isCoursePage(url) decides the latter.
+// action is the short phrase in front of the link ("Work through", "Read §2.4 of"), or ''.
+export function stepResources(stepMd, isCoursePage = () => false) {
+  const out = [];
+  const seen = new Set(); // one entry per page per step; later links to sections of it stay inline
+  for (const l of mdLinks(stepMd)) {
+    const external = isExternalUrl(l.url);
+    if (!external && (l.url.startsWith('#') || isCoursePage(l.url))) continue;
+    const key = external ? urlKey(l.url) : l.url.split('#')[0];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const before = inlineToText(stepMd.slice(0, l.index)).split(/[.;:!?]\s|\bthen\b|\band\b|,\s/i).pop().trim();
+    const words = before ? before.split(/\s+/) : [];
+    const action = words.length >= 1 && words.length <= 6 ? before[0].toUpperCase() + before.slice(1) : '';
+    out.push({ text: l.text, label: inlineToText(l.text), url: l.url, external, action });
+  }
+  return out;
+}
+
 // ---- markers ---------------------------------------------------------------------------
 
 export function findMarkers(text) {
