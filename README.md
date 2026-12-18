@@ -11,6 +11,16 @@ benchmark to a serving engine with continuous batching and a paged KV cache, and
 capstone you can show in an interview.
 
 <!-- start-here:start -->
+
+**Start here.** Open [Day R1 · Terminal and Git for a lab repository](days/00-ramp-up/R01.md) and follow its steps in order. Every day ends with a *Next* link, so you never have to choose what to study.
+
+1. [Day R1 · Terminal and Git for a lab repository](days/00-ramp-up/R01.md) (60 min)
+2. [Day R2 · C in one hour: compile, run, pointers](days/00-ramp-up/R02.md) (60 min)
+3. [Day R3 · The C++ you need for this course](days/00-ramp-up/R03.md) (60 min)
+4. Keep following *Next*. The whole plan is in the [course map](COURSE-MAP.md).
+
+To track progress, streaks and reviews offline, open [site/index.html](site/index.html) in a browser. Nothing leaves your machine.
+
 <!-- start-here:end -->
 
 ## Who it is for
