@@ -79,3 +79,19 @@ itself was not run during authoring.
 
 The untested files were reviewed by hand for indexing, masking and synchronization, but expect
 to fix small problems on first compile. Their built-in checks tell you whether they work.
+
+## P5 · A streaming LLM serving engine (`p5/`)
+
+| File | Day | What it shows | Status |
+|---|---|---|---|
+| [sched_sim.py](p5/sched_sim.py) | 129, 131, 134 | M/M/1 against theory and Little's law; static, dynamic and continuous batching under Poisson load | tested |
+| [block_manager.py](p5/block_manager.py) | 137, 139, 141 | Paged KV blocks with reference counts, prefix caching by chained block hashes, LRU eviction, failure without leaks | tested |
+| [detok.py](p5/detok.py) | 143 | Incremental UTF-8 detokenization and stop strings that never leak | tested |
+| [engine.py](p5/engine.py) | 130–145 | Asyncio HTTP/SSE engine with a mock model: continuous batching, paging, preemption by recompute, prefix caching, chunked prefill, stop token, metrics, cancellation, 429 backpressure, OpenAI-style `/v1/completions` | tested via `loadgen.py --selftest` |
+| [loadgen.py](p5/loadgen.py) | 128, 146, 149–151 | Open- and closed-loop load, TTFT/TPOT/E2E percentiles, goodput, native and OpenAI APIs; `--selftest` checks the engine end to end | tested |
+
+Measured during authoring with the mock model (`loadgen.py --selftest`): at 10 requests per
+second TTFT p99 was 34 ms; at 40 requests per second it rose to 449 ms and goodput (TTFT under
+200 ms, TPOT under 50 ms) fell to 17.8 of 20.7 completed requests per second. In `sched_sim.py`,
+continuous batching kept median TTFT near 40 ms at 6 requests per second where static and
+dynamic batching exceeded 30 s.

@@ -9,6 +9,10 @@ The number of floating-point operations a kernel performs per byte it moves to o
 memory. Low intensity means the kernel is limited by memory bandwidth; high intensity means it
 can be limited by compute.
 
+### Backpressure
+
+Pushing back on senders when a system is at capacity, for example by bounding a queue and rejecting excess requests with HTTP 429, instead of accepting unbounded work. It keeps accepted requests within their latency targets during overload.
+
 ### Bank conflict
 
 A slowdown in GPU shared memory when threads of one warp access different 4-byte words that map to the same one of its 32 banks; the accesses are serialized. Padding a tile's row by one element is the classic fix.
@@ -18,6 +22,14 @@ A slowdown in GPU shared memory when threads of one warp access different 4-byte
 The unit in which data moves between memory and the CPU caches, 64 bytes on most current
 CPUs (128 bytes on some). Touching one byte brings in the whole line, so access patterns that
 use every byte of each line are faster.
+
+### Chunked prefill
+
+Splitting a long prompt's prefill into chunks processed over several scheduler iterations, with a fixed prefill-token budget per iteration, so one long prompt cannot stall every other request's decode step.
+
+### Continuous batching
+
+Iteration-level scheduling: at every decode step the engine adds waiting requests to free batch slots and removes finished ones, instead of running a fixed batch until all its requests finish. It keeps the GPU busy when output lengths vary.
 
 ### Critical batch size
 
@@ -41,6 +53,10 @@ cores even though no data is actually shared.
 
 An 8-bit floating-point format. E4M3 (4 exponent bits, 3 mantissa bits, maximum 448) is used for weights and activations; E5M2 (maximum 57,344) trades precision for range. Recent GPUs multiply FP8 natively at twice the bf16 rate. Tensors need a scale to fit the format's narrow range.
 
+### Goodput
+
+The rate of requests (or tokens) that met their latency objectives, such as TTFT and TPOT targets. Unlike throughput, it does not count work delivered too late to be useful.
+
 ### Group quantization
 
 Quantization with one scale (and possibly zero point) per group of consecutive weights, typically 32 to 128, instead of per row or per tensor. Smaller groups confine the damage of large values and cost extra bits for the scales: an fp16 scale per 128 weights adds 0.125 bits per weight.
@@ -52,6 +68,10 @@ Combining several operations into one GPU kernel so intermediate results stay in
 ### KV cache
 
 Stored key and value tensors from earlier tokens, kept per layer, so each new token attends to them without recomputing them. Its size grows with every token and is often what limits how many requests fit in memory.
+
+### Little's law
+
+In a stable system, the average number of items inside equals the arrival rate times the average time each spends inside (L = λW). It holds regardless of distributions and is a quick consistency check for load-test results.
 
 ### Memory bandwidth
 
@@ -95,6 +115,10 @@ The exponential of a language model's average negative log-likelihood per token 
 
 The phase of generation that processes the whole prompt in one forward pass and fills the KV cache. It does many tokens of matrix-matrix work at once, so it can be compute-bound.
 
+### Prefix caching
+
+Reusing the KV cache of a prompt prefix that an earlier request already computed, typically by hashing full KV blocks together with all tokens before them. It skips prefill work for shared system prompts and conversation history.
+
 ### Quantization
 
 Storing numbers in a format with fewer bits (for example int8, int4 or FP8) by dividing by a scale, rounding, and multiplying back when needed. It shrinks memory and the bytes moved per token and can enable faster arithmetic, at some cost in accuracy.
@@ -109,6 +133,10 @@ memory-bound and how far it is from the best possible speed.
 
 Single instruction, multiple data: vector instructions that apply one operation to several
 values at once, such as 4, 8 or 16 floats per instruction with NEON, AVX2 or AVX-512.
+
+### SLO
+
+Service-level objective: a target for a measured service behaviour over a time window, for example 99% of requests have a time to first token under one second over 30 days. The allowed shortfall is the error budget.
 
 ### Streaming multiprocessor
 

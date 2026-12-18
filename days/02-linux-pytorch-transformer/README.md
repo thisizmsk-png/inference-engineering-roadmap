@@ -25,7 +25,7 @@ Project: [P2 · Transformer from scratch with a KV cache](../../projects/P2-tran
 | [Day 31](day-031.md) | Mutexes, condition variables and a bounded queue | 90 min |  |
 | [Day 32](day-032.md) | Atomics, memory ordering and a ring buffer | 90 min |  |
 | [Day 33](day-033.md) | Event loops and async I/O | 90 min |  |
-| [Day 34](day-034.md) | Lab: thread pool with a latency histogram | 210 min |  |
+| [Day 34](day-034.md) | Lab: thread pool with a latency histogram | 210 min | [P5](../../projects/P5-serving-engine.md) |
 | [Day 35](day-035.md) | Review 5: the operating system under a server | 180 min |  |
 
 **Week 6**
