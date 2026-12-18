@@ -8,7 +8,9 @@ storage. The Markdown pages in `days/` remain the source of truth and work witho
 
 - **Today**: the day you are on. A *Today's materials* card at the top opens every link the
   day uses; each step is a card with its own Open button, checkbox and timer, and the step
-  you are on is highlighted. A progress bar shows steps and minutes done.
+  you are on is highlighted. A progress bar shows steps and minutes done. A step's read-along
+  notes (key ideas, code to try, what to watch for) sit inside its card: open for the step you
+  are on, one click away for the others. Every code block has a Copy button.
 - **Start session**: a guided mode that walks one screen at a time through the materials,
   recall, each step, the exercise, the self-check and logging the day.
 - **I did the minimum viable day**: one tap logs a bad day so the streak survives.
@@ -24,6 +26,10 @@ storage. The Markdown pages in `days/` remain the source of truth and work witho
 - **Search**: full text across days, projects and the glossary.
 - **Progress**: ten-week calendar, log history, back-filling a missed log, export and import
   of everything as JSON, and a light/dark/system theme choice.
+- **Work log**: *Download log (log.jsonl)* writes your study log in the format of
+  `logs/schema.json`, the same file `node tools/log.mjs` keeps in `logs/<your-handle>/`.
+  *Import log.jsonl* merges one back in: per date the best result wins (full day over minimum
+  viable day), nothing is removed, and "missed" lines are skipped.
 
 ## Rebuilding the data
 

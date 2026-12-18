@@ -354,15 +354,21 @@
     var res = (s.resources || []);
     return '<li class="step' + (on ? ' is-done' : '') + (s.n === cur ? ' is-current' : '') + '" data-step="' + s.n + '" id="step-' + s.n + '" tabindex="-1"' + (s.n === cur ? ' aria-current="step"' : '') + '>' +
       '<div class="step-check"><input type="checkbox" id="' + id + '" data-action="step" data-n="' + s.n + '"' + (on ? ' checked' : '') + ' aria-describedby="' + id + '-body"></div>' +
-      '<div class="step-head"><label for="' + id + '" id="' + id + '-l">' + (single ? 'Mark step ' + s.n + ' done' : 'Step ' + s.n + '<span class="sr-only"> done</span>') + '</label><span class="step-mins">' + s.minutes + ' min</span><span class="step-flag">Up next</span></div>' +
-      '<div class="step-body" id="' + id + '-body">' + s.html + '</div>' +
+      '<div class="step-head"><div class="step-title"><label for="' + id + '" id="' + id + '-l">' + (single ? 'Mark step ' + s.n + ' done' : 'Step ' + s.n + '<span class="sr-only"> done</span>') + '</label><span class="step-mins">' + s.minutes + ' min</span><span class="step-flag">Up next</span></div>' +
       (res.length ? '<div class="step-res">' + res.map(function (r) {
         return '<a class="res-link" href="' + esc(r.href) + '"' + (r.external ? ' target="_blank" rel="noopener noreferrer"' : '') + ' data-open>' +
           '<span class="res-verb">Open</span><span class="res-label">' + esc(r.label) + '</span>' + (r.external ? '<span class="res-hint" aria-hidden="true">new tab</span><span class="sr-only"> (opens in a new tab)</span>' : '') + '</a>';
-      }).join('') + '</div>' : '') +
+      }).join('') + '</div>' : '') + '</div>' +
+      '<div class="step-body" id="' + id + '-body">' + s.html + '</div>' +
+      (s.body ? '<details class="step-more" data-n="' + s.n + '"' + (single || s.n === cur ? ' open' : '') + '><summary>' + bodySummary(s.body) + '<span class="sr-only">, step ' + s.n + '</span></summary><div class="prose step-notes">' + s.body + '</div></details>' : '') +
       '<div class="step-foot"><div class="step-timer" data-n="' + s.n + '">' + timerControls(d, s) + '</div>' +
         '<button type="button" class="btn small btn-next" data-action="step-next" data-n="' + s.n + '">Done, ' + (s.n < d.steps.length ? 'next step' : 'finish steps') + '<span class="sr-only"> (step ' + s.n + ')</span></button></div>' +
       '</li>';
+  }
+  var BODY_LABELS = ['Key ideas', 'Try it', 'Watch for'];
+  function bodySummary(html) {
+    var found = BODY_LABELS.filter(function (l) { return html.indexOf('<strong>' + l) >= 0; });
+    return found.length ? found.join(' · ') : 'More on this step';
   }
   function progressText(d) {
     var done = stepsDone(d);
@@ -382,6 +388,8 @@
       li.classList.toggle('is-done', on);
       li.classList.toggle('is-current', n === cur);
       if (n === cur) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      var more = li.querySelector('.step-more');
+      if (more && n === cur && !more.hasAttribute('data-was-cur')) { more.open = true; more.setAttribute('data-was-cur', ''); }
       var cb = li.querySelector('input[data-action="step"]');
       if (cb) cb.checked = on;
     });
@@ -948,6 +956,10 @@
 
         '<section aria-labelledby="data-h" class="stack"><h2 id="data-h">Your data</h2><p class="section-note">Everything is stored in this browser only. Export a backup to move to another browser or machine.</p>' +
           '<div class="btn-row"><button type="button" class="btn" data-action="export">Export progress (JSON)</button></div>' +
+          '<h3 id="worklog-h">Work log (log.jsonl)</h3>' +
+          '<p class="section-note">The same study log the command-line tracker uses. Save the download as <code>logs/&lt;your-handle&gt;/log.jsonl</code> in your fork, or run <code>node tools/log.mjs import log.jsonl</code>.</p>' +
+          '<div class="btn-row"><button type="button" class="btn" data-action="export-log"' + (logDates().length ? '' : ' disabled') + '>Download log (log.jsonl)</button></div>' +
+          '<div class="field"><label for="import-log">Import log.jsonl</label><span class="hint" id="import-log-hint">Adds entries to your log. For each date the best result wins (full day over minimum viable day). Nothing is removed.</span><input type="file" id="import-log" accept=".jsonl,application/x-ndjson,application/jsonl,text/plain" aria-describedby="import-log-hint import-log-status"><span class="status-text" id="import-log-status" role="status"></span></div>' +
           '<div class="field"><label for="import-file">Import a backup</label><span class="hint" id="import-hint">Replaces the progress in this browser with the file’s contents.</span><input type="file" id="import-file" accept="application/json,.json" aria-describedby="import-hint import-status"><span class="status-text" id="import-status" role="status"></span></div>' +
           (S.settings.skipRamp ? '<div class="btn-row"><button type="button" class="btn small" data-action="include-ramp">Include the ramp-up days in Today again</button></div>' : '') +
           '<div class="btn-row"><button type="button" class="btn link" data-action="reset">Erase all progress in this browser</button></div>' +
@@ -1027,6 +1039,7 @@
     }
     firstRender = false;
     if (currentView.day) enhanceTasks(currentView.day);
+    enhanceCode(view);
     paintClocks();
     updateChrome();
   }
@@ -1045,6 +1058,53 @@
   }
 
   // Task lists inside the content ("Done when" checklists) become real checkboxes, saved per day.
+  // A Copy button on every code block. Clipboard API where allowed, else select-and-copy.
+  function enhanceCode(root) {
+    root.querySelectorAll('pre').forEach(function (pre, k) {
+      if (pre.parentNode.classList.contains('code-wrap')) return;
+      var wrap = document.createElement('div');
+      wrap.className = 'code-wrap';
+      pre.parentNode.insertBefore(wrap, pre);
+      wrap.appendChild(pre);
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn small copy-btn';
+      b.setAttribute('data-action', 'copy-code');
+      b.textContent = 'Copy';
+      b.setAttribute('aria-label', 'Copy code' + (root.querySelectorAll('pre').length > 1 ? ' block ' + (k + 1) : ''));
+      wrap.insertBefore(b, pre);
+    });
+    markScrollable(root);
+  }
+  // A code block that scrolls sideways must be reachable by keyboard.
+  function markScrollable(root) {
+    root.querySelectorAll('pre').forEach(function (pre) {
+      if (pre.hasAttribute('tabindex') || !pre.clientWidth) return;
+      if (pre.scrollWidth > pre.clientWidth + 1) { pre.tabIndex = 0; pre.setAttribute('aria-label', 'Code, scrolls sideways'); }
+    });
+  }
+  view.addEventListener('toggle', function (e) {
+    if (e.target.classList && e.target.classList.contains('step-more') && e.target.open) markScrollable(e.target);
+  }, true);
+  function copyCode(btn) {
+    var pre = btn.parentNode.querySelector('pre');
+    var text = pre ? pre.textContent : '';
+    function done(ok) {
+      btn.textContent = ok ? 'Copied' : 'Select and copy';
+      announce(ok ? 'Code copied.' : 'Copy failed; the code is selected, press Ctrl+C or Cmd+C.');
+      clearTimeout(btn._t);
+      btn._t = setTimeout(function () { btn.textContent = 'Copy'; }, 2000);
+    }
+    function fallback() {
+      var r = document.createRange(); r.selectNodeContents(pre);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      done(ok);
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    else fallback();
+  }
   function enhanceTasks(d) {
     var ticked = Array.isArray(S.tasks[d.id]) ? S.tasks[d.id] : [];
     view.querySelectorAll('[data-tasks]').forEach(function (wrap) {
@@ -1177,6 +1237,7 @@
       return;
     }
     if (a === 'help') { openHelp(); return; }
+    if (a === 'copy-code') { copyCode(b); return; }
     if (a === 'timer-start' && d) startTimer(d, +b.getAttribute('data-n'));
     else if (a === 'timer-pause') pauseTimer();
     else if (a === 'timer-reset') resetTimer();
@@ -1234,6 +1295,7 @@
       announce('Ramp-up days are back in Today.');
       rerender('#data-h');
     } else if (a === 'export') exportData();
+    else if (a === 'export-log') exportLog();
     else if (a === 'reset') {
       if (window.confirm('Erase all progress, notes and reviews stored in this browser? This cannot be undone. Export a backup first if you might want it.')) {
         S = normalize({ settings: S.settings });
@@ -1276,6 +1338,7 @@
       else document.documentElement.setAttribute('data-theme', el.value);
       announce('Theme: ' + el.parentNode.textContent.trim() + '.');
     } else if (el.id === 'import-file' && el.files && el.files[0]) importData(el.files[0]);
+    else if (el.id === 'import-log' && el.files && el.files[0]) importLog(el.files[0]);
   });
 
   var notesTimer = null;
@@ -1426,6 +1489,82 @@
     a.remove();
     window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     announce('Progress exported as a JSON file.');
+  }
+
+  // ---- work log: ierm.log.v1 (logs/schema.json), one JSON object per line, oldest first ----
+  var LOG_RANK = { missed: 0, mvd: 1, full: 2 };
+  var LOG_KNOWN = ['v', 'date', 'day', 'outcome', 'kind', 'minutes', 'built', 'blockers', 'confidence', 'selfCheck', 'notes', 'source', 'loggedAt'];
+  function logLines() {
+    return logDates().map(function (date) {
+      var e = S.log[date];
+      var o = { v: 1, date: date, day: e.day, outcome: e.kind, minutes: Math.max(0, Math.round(e.minutes || 0)),
+        built: e.built || '', blockers: e.blockers || '', confidence: e.confidence == null ? null : e.confidence,
+        selfCheck: e.selfCheck || null };
+      if (e.notes) o.notes = e.notes;
+      o.source = e.source || 'app';
+      o.loggedAt = e.loggedAt || new Date().toISOString();
+      Object.keys(e).forEach(function (k) { if (LOG_KNOWN.indexOf(k) < 0) o[k] = e[k]; }); // keep unknown keys
+      return JSON.stringify(o);
+    }).join('\n') + '\n';
+  }
+  function exportLog() {
+    var url = URL.createObjectURL(new Blob([logLines()], { type: 'application/x-ndjson' }));
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'log.jsonl';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    announce('Work log downloaded as log.jsonl.');
+  }
+  // Returns a normalised entry or a reason string.
+  function parseLogLine(line) {
+    var o;
+    try { o = JSON.parse(line); } catch (e) { return 'not JSON'; }
+    if (!o || typeof o !== 'object' || o.v !== 1) return 'not a v1 entry';
+    if (typeof o.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(o.date)) return 'bad date';
+    if (!(o.outcome in LOG_RANK)) return 'bad outcome';
+    if (o.outcome === 'missed') return 'missed';
+    var d = dayById.get(String(o.day));
+    if (!d) return 'unknown day';
+    var e = { day: d.id, kind: o.outcome,
+      minutes: Number.isInteger(o.minutes) && o.minutes >= 0 && o.minutes <= 1440 ? o.minutes : (o.outcome === 'full' ? d.minutes : d.minMinutes) };
+    Object.keys(o).forEach(function (k) { if (['v', 'date', 'day', 'outcome', 'minutes'].indexOf(k) < 0) e[k] = o[k]; });
+    if (!(Number.isInteger(e.confidence) && e.confidence >= 1 && e.confidence <= 5)) e.confidence = null;
+    if (!(e.selfCheck && Number.isInteger(e.selfCheck.correct) && Number.isInteger(e.selfCheck.total) && e.selfCheck.total >= 1 && e.selfCheck.correct >= 0 && e.selfCheck.correct <= e.selfCheck.total)) e.selfCheck = null;
+    return { date: o.date, entry: e };
+  }
+  function importLog(file) {
+    var status = document.getElementById('import-log-status');
+    var reader = new FileReader();
+    reader.onload = function () {
+      var lines = String(reader.result).replace(/^\uFEFF/, '').split(/\r?\n/).filter(function (l) { return l.trim(); });
+      var added = 0, upgraded = 0, kept = 0, missed = 0, bad = 0;
+      lines.forEach(function (line) {
+        var r = parseLogLine(line);
+        if (r === 'missed') { missed++; return; }
+        if (typeof r === 'string') { bad++; return; }
+        var cur = S.log[r.date];
+        if (!cur) { S.log[r.date] = r.entry; added++; }
+        else if (LOG_RANK[r.entry.kind] > LOG_RANK[cur.kind]) { S.log[r.date] = Object.assign({}, cur, r.entry); upgraded++; }
+        else {
+          // Same or lower result: keep ours, but fill details we lack (confidence, notes and so on).
+          if (cur.day === r.entry.day) Object.keys(r.entry).forEach(function (k) { if (cur[k] == null || cur[k] === '') cur[k] = r.entry[k]; });
+          kept++;
+        }
+        if (r.entry.kind === 'full' && !S.done[r.entry.day]) { S.done[r.entry.day] = r.date; enrollDay(dayById.get(r.entry.day)); }
+      });
+      save();
+      var msg = 'Imported ' + plural(added, 'new entry', 'new entries') + (upgraded ? ', upgraded ' + upgraded : '') +
+        (kept ? ', kept ' + kept + ' already logged' : '') + (missed ? ', skipped ' + missed + ' missed' : '') +
+        (bad ? ', skipped ' + plural(bad, 'invalid line', 'invalid lines') : '') + '.';
+      announce(msg);
+      rerender('#worklog-h');
+      document.getElementById('import-log-status').textContent = msg;
+    };
+    reader.onerror = function () { status.textContent = 'The file could not be read. Nothing was changed.'; };
+    reader.readAsText(file);
   }
 
   function importData(file) {
