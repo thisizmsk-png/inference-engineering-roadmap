@@ -22,7 +22,12 @@ coalescing, bank conflicts and occupancy without a GPU.
 ## Spec
 
 - `p4-kernels/kernels.cu`: one mode per kernel (SAXPY, transpose, reductions, softmax, matmul,
-  INT8 GEMV), each timed with CUDA events and checked against a CPU reference.
+  INT8 GEMV), each timed with CUDA events and checked against a CPU reference. Check every
+  variant immediately after it runs, on an output buffer poisoned with NaN, so no variant can
+  pass on another's result; treat any non-finite output as a failure; run transpose and
+  reduction on a size that is not a multiple of the tile or block; and include a mode that
+  feeds the harness a deliberately wrong kernel and requires it to fail. Exit nonzero on any
+  failure.
 - `p4-kernels/triton_kernels.py`: fused softmax, autotuned matmul and causal/non-causal
   flash-attention forward, tested against PyTorch on odd shapes.
 - `p4-kernels/tests/`: a test matrix per kernel (dtypes, shapes that do not divide the block

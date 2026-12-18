@@ -74,7 +74,7 @@ itself was not run during authoring.
 |---|---|---|---|
 | [gpu_sim.py](p4/gpu_sim.py) | 93, 99, 100, 108 | Sectors per warp access, shared-memory bank conflicts, occupancy limits for A100, L4 and H100 | tested |
 | [split_k_attention.py](p4/split_k_attention.py) | 117, 122 | Split-K decode attention with the merge step; a paged KV cache read through block tables | tested |
-| [kernels.cu](p4/kernels.cu) | 97–107, 109, 120 | SAXPY, transpose (naive, tiled, padded), reductions, online softmax, matmul (naive, tiled, cuBLAS), INT8 GEMV; each checks itself and prints PASS or FAIL | untested (no NVIDIA GPU during authoring) |
+| [kernels.cu](p4/kernels.cu) | 97–107, 109, 120 | SAXPY, transpose (naive, tiled, padded), reductions, online softmax, matmul (naive, tiled, cuBLAS), INT8 GEMV; every variant checked immediately on a NaN-poisoned buffer, non-finite values rejected, transpose at n = 1000 and reduce at n = 1,000,003 test the guards, `inject` mode proves a wrong kernel fails | untested (no NVIDIA GPU or nvcc during authoring; host and device syntax checked with clang against stub headers) |
 | [triton_kernels.py](p4/triton_kernels.py) | 104, 111, 118 | Fused softmax, autotuned matmul, causal flash-attention forward; `--cpu` runs under `TRITON_INTERPRET=1` | untested (no Triton during authoring) |
 
 The untested files were reviewed by hand for indexing, masking and synchronization, but expect

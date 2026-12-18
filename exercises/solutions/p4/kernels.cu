@@ -3,7 +3,8 @@
 // your first run tells you whether it works on your machine.
 //
 // Build: nvcc -O3 -arch=sm_89 kernels.cu -lcublas -o kernels   (sm_80 A100, sm_89 L4/RTX 4090, sm_90 H100)
-// Run:   ./kernels saxpy | transpose | reduce | softmax | matmul | gemv8 | all
+// Run:   ./kernels saxpy | transpose | reduce | softmax | matmul | gemv8 | inject | all
+//         Exit status 0 only if every check passes; an unknown mode exits 2.
 //
 //   saxpy      Day 97   effective bandwidth, coalesced versus strided
 //   transpose  Day 100  naive, shared-memory tile, padded tile (bank conflicts)
@@ -11,6 +12,11 @@
 //   softmax    Day 102  one block per row, online max/sum, block reduction
 //   matmul     Day 106-109  naive, shared-memory tiled, cuBLAS
 //   gemv8      Day 120  INT8 weights with per-row scales versus FP32 GEMV, one warp per row
+//   inject     harness self-test: a deliberately wrong transpose and a NaN must both FAIL
+//
+// Every variant is checked right after it runs, on an output buffer poisoned with NaN first, so
+// one variant can never pass on another's result. Transpose and reduce also run a size that is
+// not a multiple of the tile or block, which exercises the bounds guards.
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
 
@@ -20,6 +26,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <random>
 #include <string>
 #include <vector>
@@ -65,9 +72,17 @@ static void report(const char* name, float ms, double bytes, double flops = 0) {
     printf("\n");
 }
 
+// Fold one comparison into a running max error. A non-finite value makes the error infinite:
+// std::max(err, NaN) silently keeps err, so a kernel writing NaN would otherwise pass.
+static void acc_err(double& err, double got, double ref) {
+    double e = std::fabs(got - ref);
+    err = (std::isfinite(got) && std::isfinite(e)) ? std::max(err, e) : INFINITY;
+}
+
 static bool check(const char* what, double err, double tol) {
-    printf("  %s: max error %.3e (tolerance %.1e) %s\n", what, err, tol, err <= tol ? "PASS" : "FAIL");
-    return err <= tol;
+    bool ok = std::isfinite(err) && err <= tol;
+    printf("  %s: max error %.3e (tolerance %.1e) %s\n", what, err, tol, ok ? "PASS" : "FAIL");
+    return ok;
 }
 
 static std::vector<float> randv(size_t n, unsigned seed, float lo = -1.f, float hi = 1.f) {
@@ -129,7 +144,7 @@ static bool run_saxpy() {
     saxpy<<<gs, bs>>>(n, 0.5f, x, y);
     auto out = to_host(y, n);
     double err = 0;
-    for (int i = 0; i < n; ++i) err = std::max(err, (double)std::fabs(out[i] - (0.5f * hx[i] + hy[i])));
+    for (int i = 0; i < n; ++i) acc_err(err, out[i], 0.5f * hx[i] + hy[i]);
     CK(cudaFree(x));
     CK(cudaFree(y));
     return check("saxpy vs CPU", err, 1e-6);
@@ -138,47 +153,70 @@ static bool run_saxpy() {
 // ------------------------------------------------------------------ transpose (Day 100)
 constexpr int TILE = 32, ROWS = 8;  // 32x8 threads, each handles 4 elements of a 32x32 tile
 
+// Every kernel guards x < n and y + j < n, so n need not be a multiple of TILE.
 __global__ void copy_tile(float* out, const float* in, int n) {
     int x = blockIdx.x * TILE + threadIdx.x, y = blockIdx.y * TILE + threadIdx.y;
-    for (int j = 0; j < TILE; j += ROWS) out[(size_t)(y + j) * n + x] = in[(size_t)(y + j) * n + x];
+    for (int j = 0; j < TILE; j += ROWS)
+        if (x < n && y + j < n) out[(size_t)(y + j) * n + x] = in[(size_t)(y + j) * n + x];
 }
 
 __global__ void transpose_naive(float* out, const float* in, int n) {
     int x = blockIdx.x * TILE + threadIdx.x, y = blockIdx.y * TILE + threadIdx.y;
-    for (int j = 0; j < TILE; j += ROWS) out[(size_t)x * n + (y + j)] = in[(size_t)(y + j) * n + x];  // strided writes
+    for (int j = 0; j < TILE; j += ROWS)
+        if (x < n && y + j < n) out[(size_t)x * n + (y + j)] = in[(size_t)(y + j) * n + x];  // strided writes
 }
 
 template <int PAD>
 __global__ void transpose_smem(float* out, const float* in, int n) {
     __shared__ float t[TILE][TILE + PAD];
     int x = blockIdx.x * TILE + threadIdx.x, y = blockIdx.y * TILE + threadIdx.y;
-    for (int j = 0; j < TILE; j += ROWS) t[threadIdx.y + j][threadIdx.x] = in[(size_t)(y + j) * n + x];
-    __syncthreads();
+    for (int j = 0; j < TILE; j += ROWS)
+        if (x < n && y + j < n) t[threadIdx.y + j][threadIdx.x] = in[(size_t)(y + j) * n + x];
+    __syncthreads();  // outside the guard: every thread of the block must reach it
     x = blockIdx.y * TILE + threadIdx.x;  // swap block coordinates; keep threadIdx.x on the fast axis
     y = blockIdx.x * TILE + threadIdx.y;
-    for (int j = 0; j < TILE; j += ROWS) out[(size_t)(y + j) * n + x] = t[threadIdx.x][threadIdx.y + j];  // column read of the tile
+    for (int j = 0; j < TILE; j += ROWS)
+        if (x < n && y + j < n) out[(size_t)(y + j) * n + x] = t[threadIdx.x][threadIdx.y + j];  // column read of the tile
 }
 
-static bool run_transpose() {
-    printf("transpose (8 bytes per element: one read, one write)\n");
-    const int n = 8192;
+// Full CPU comparison. transposed=false checks a plain copy (the bandwidth upper bound).
+static double transpose_err(const std::vector<float>& h, const float* out, int n, bool transposed) {
+    auto o = to_host(out, (size_t)n * n);
+    double err = 0;
+    for (int r = 0; r < n; ++r)
+        for (int c = 0; c < n; ++c) acc_err(err, o[(size_t)c * n + r], transposed ? h[(size_t)r * n + c] : h[(size_t)c * n + r]);
+    return err;
+}
+
+static bool run_transpose_n(int n, bool timed) {
     auto h = randv((size_t)n * n, 3);
     float* in = to_device(h);
     float* out;
     CK(cudaMalloc(&out, (size_t)n * n * 4));
-    dim3 grid(n / TILE, n / TILE), block(TILE, ROWS);
+    dim3 grid((n + TILE - 1) / TILE, (n + TILE - 1) / TILE), block(TILE, ROWS);
     double bytes = 8.0 * n * n;
-    report("copy (upper bound)", bench_ms([&] { copy_tile<<<grid, block>>>(out, in, n); }), bytes);
-    report("naive", bench_ms([&] { transpose_naive<<<grid, block>>>(out, in, n); }), bytes);
-    report("shared tile [32][32]", bench_ms([&] { transpose_smem<0><<<grid, block>>>(out, in, n); }), bytes);
-    report("shared tile [32][33] padded", bench_ms([&] { transpose_smem<1><<<grid, block>>>(out, in, n); }), bytes);
-    auto o = to_host(out, (size_t)n * n);
-    double err = 0;
-    for (int r = 0; r < n; r += 97)
-        for (int c = 0; c < n; c += 89) err = std::max(err, (double)std::fabs(o[(size_t)c * n + r] - h[(size_t)r * n + c]));
+    bool ok = true;
+    auto variant = [&](const char* name, bool transposed, auto launch) {
+        CK(cudaMemset(out, 0xFF, (size_t)n * n * 4));  // all-ones bytes are NaN: unwritten entries fail
+        if (timed) report(name, bench_ms(launch), bytes);
+        else { launch(); CK(cudaGetLastError()); CK(cudaDeviceSynchronize()); }
+        char what[96];
+        snprintf(what, sizeof what, "%s, n=%d, vs CPU (every entry)", name, n);
+        ok &= check(what, transpose_err(h, out, n, transposed), 0);
+    };
+    variant("copy (upper bound)", false, [&] { copy_tile<<<grid, block>>>(out, in, n); });
+    variant("naive", true, [&] { transpose_naive<<<grid, block>>>(out, in, n); });
+    variant("shared tile [32][32]", true, [&] { transpose_smem<0><<<grid, block>>>(out, in, n); });
+    variant("shared tile [32][33] padded", true, [&] { transpose_smem<1><<<grid, block>>>(out, in, n); });
     CK(cudaFree(in));
     CK(cudaFree(out));
-    return check("padded transpose vs CPU (sampled)", err, 0);
+    return ok;
+}
+
+static bool run_transpose() {
+    printf("transpose (8 bytes per element: one read, one write)\n");
+    bool ok = run_transpose_n(8192, true);
+    return run_transpose_n(1000, false) && ok;  // 1000 is not a multiple of 32: tests the guards
 }
 
 // ------------------------------------------------------------------ reduce (Day 101)
@@ -211,9 +249,7 @@ __global__ void reduce_shfl(const float* in, float* out, int n) {
     }
 }
 
-static bool run_reduce() {
-    printf("reduce (sum of 2^26 floats, 4 bytes per element)\n");
-    const int n = 1 << 26;
+static bool run_reduce_n(int n, bool timed) {
     auto h = randv(n, 4, 0.f, 1.f);
     float* in = to_device(h);
     float* out;
@@ -221,23 +257,57 @@ static bool run_reduce() {
     int sms;
     CK(cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, 0));
     int bs = 256, gs = sms * 4;
-    report("shared-memory tree", bench_ms([&] {
-               cudaMemsetAsync(out, 0, 4);
-               reduce_smem<<<gs, bs, bs * 4>>>(in, out, n);
-           }),
-           4.0 * n);
-    report("warp shuffle", bench_ms([&] {
-               cudaMemsetAsync(out, 0, 4);
-               reduce_shfl<<<gs, bs>>>(in, out, n);
-           }),
-           4.0 * n);
-    float got = to_host(out, 1)[0];
     double ref = 0;
     for (float v : h) ref += v;
+    bool ok = true;
+    auto variant = [&](const char* name, auto launch) {
+        auto once = [&] {
+            CK(cudaMemsetAsync(out, 0, 4));
+            launch();
+        };
+        CK(cudaMemset(out, 0xFF, 4));
+        if (timed) report(name, bench_ms(once), 4.0 * n);
+        else { once(); CK(cudaGetLastError()); CK(cudaDeviceSynchronize()); }
+        double err = 0;
+        acc_err(err, to_host(out, 1)[0] / ref, 1.0);  // relative error, NaN-safe
+        char what[96];
+        snprintf(what, sizeof what, "%s, n=%d, vs CPU double (relative)", name, n);
+        // float atomics run in a nondeterministic order: compare with a relative tolerance
+        ok &= check(what, err, 1e-4);
+    };
+    variant("shared-memory tree", [&] { reduce_smem<<<gs, bs, bs * 4>>>(in, out, n); });
+    variant("warp shuffle", [&] { reduce_shfl<<<gs, bs>>>(in, out, n); });
     CK(cudaFree(in));
     CK(cudaFree(out));
-    // float atomics run in a nondeterministic order: compare with a relative tolerance
-    return check("shuffle sum vs CPU double (relative)", std::fabs(got - ref) / ref, 1e-4);
+    return ok;
+}
+
+static bool run_reduce() {
+    printf("reduce (sum of floats in [0, 1), 4 bytes per element)\n");
+    bool ok = run_reduce_n(1 << 26, true);
+    return run_reduce_n(1000003, false) && ok;  // not a multiple of the block or grid size
+}
+
+// The harness must reject wrong answers. Returns true when both injected faults are caught.
+static bool run_inject() {
+    printf("inject (each check below is EXPECTED to FAIL)\n");
+    const int n = 1000;
+    auto h = randv((size_t)n * n, 11);
+    float* in = to_device(h);
+    float* out;
+    CK(cudaMalloc(&out, (size_t)n * n * 4));
+    dim3 grid((n + TILE - 1) / TILE, (n + TILE - 1) / TILE), block(TILE, ROWS);
+    copy_tile<<<grid, block>>>(out, in, n);  // a "transpose" that forgot to transpose
+    CK(cudaGetLastError());
+    CK(cudaDeviceSynchronize());
+    bool caught_wrong = !check("copy kernel passed off as a transpose", transpose_err(h, out, n, true), 0);
+    double err = 0;
+    acc_err(err, NAN, 1.0);
+    bool caught_nan = !check("a NaN output", err, 1e-4);
+    CK(cudaFree(in));
+    CK(cudaFree(out));
+    printf("  injected faults detected: %s\n", caught_wrong && caught_nan ? "PASS" : "FAIL");
+    return caught_wrong && caught_nan;
 }
 
 // ------------------------------------------------------------------ softmax (Days 102, 104)
@@ -298,7 +368,7 @@ static bool run_softmax() {
         const float* in = &h[(size_t)r * cols];
         double m = *std::max_element(in, in + cols), s = 0;
         for (int c = 0; c < cols; ++c) s += std::exp(in[c] - m);
-        for (int c = 0; c < cols; ++c) err = std::max(err, std::fabs(o[(size_t)r * cols + c] - std::exp(in[c] - m) / s));
+        for (int c = 0; c < cols; ++c) acc_err(err, o[(size_t)r * cols + c], std::exp(in[c] - m) / s);
     }
     CK(cudaFree(x));
     CK(cudaFree(y));
@@ -350,13 +420,13 @@ static bool run_matmul() {
            bytes, flops);
     auto c = to_host(C, (size_t)N * N), cr = to_host(Cref, (size_t)N * N);
     double err = 0, spot = 0;
-    for (size_t i = 0; i < c.size(); i += 4099) err = std::max(err, (double)std::fabs(c[i] - cr[i]));
+    for (size_t i = 0; i < c.size(); i += 4099) acc_err(err, c[i], cr[i]);
     std::mt19937 rng(8);
     for (int t = 0; t < 16; ++t) {  // independent CPU check of a few entries in double
         int r = rng() % N, col = rng() % N;
         double s = 0;
         for (int k = 0; k < N; ++k) s += (double)hA[(size_t)r * N + k] * hB[(size_t)k * N + col];
-        spot = std::max(spot, std::fabs(s - cr[(size_t)r * N + col]));
+        acc_err(spot, cr[(size_t)r * N + col], s);
     }
     cublasDestroy(h);
     for (float* p : {A, B, C, Cref}) CK(cudaFree(p));
@@ -420,13 +490,14 @@ static bool run_gemv8() {
     auto a = to_host(y, R), b = to_host(y8, R);
     double num = 0, den = 0, err32 = 0;
     for (int r = 0; r < R; ++r) {
+        if (!std::isfinite(a[r]) || !std::isfinite(b[r])) num = INFINITY;
         num += (a[r] - b[r]) * (a[r] - b[r]);
         den += a[r] * a[r];
     }
     for (int r = 0; r < R; r += 257) {  // fp32 kernel against a CPU double dot product
         double ref = 0;
         for (int c = 0; c < Cn; ++c) ref += (double)hW[(size_t)r * Cn + c] * hx[c];
-        err32 = std::max(err32, std::fabs(ref - a[r]));
+        acc_err(err32, a[r], ref);
     }
     CK(cudaFree(W)); CK(cudaFree(x)); CK(cudaFree(s)); CK(cudaFree(y)); CK(cudaFree(y8)); CK(cudaFree(Q));
     bool ok = check("fp32 GEMV vs CPU double (sampled)", err32, 1e-3);
@@ -435,6 +506,11 @@ static bool run_gemv8() {
 
 int main(int argc, char** argv) {
     std::string mode = argc > 1 ? argv[1] : "all";
+    const char* modes[] = {"saxpy", "transpose", "reduce", "softmax", "matmul", "gemv8", "inject", "all"};
+    if (std::none_of(std::begin(modes), std::end(modes), [&](const char* m) { return mode == m; })) {
+        fprintf(stderr, "unknown mode '%s'\n", mode.c_str());
+        return 2;
+    }
     cudaDeviceProp p;
     CK(cudaGetDeviceProperties(&p, 0));
     printf("device: %s, %d SMs, compute capability %d.%d, %.1f GB\n", p.name, p.multiProcessorCount, p.major, p.minor,
@@ -446,6 +522,7 @@ int main(int argc, char** argv) {
     if (mode == "softmax" || mode == "all") ok &= run_softmax();
     if (mode == "matmul" || mode == "all") ok &= run_matmul();
     if (mode == "gemv8" || mode == "all") ok &= run_gemv8();
+    if (mode == "inject" || mode == "all") ok &= run_inject();
     printf("%s\n", ok ? "ALL PASS" : "SOME CHECKS FAILED");
     return ok ? 0 : 1;
 }
