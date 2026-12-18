@@ -197,7 +197,7 @@ test('CLI round trip: init, add, status, undo, import, buddies', async () => {
 // ---- red-team round 1 ----------------------------------------------------------------
 
 import { execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
+import vm from 'node:vm';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ierm-log-'));
 async function quietly(fn) {
@@ -314,10 +314,14 @@ test('two learners pushing to one shared fork at the same time never conflict', 
   } finally { fs.rmSync(w, { recursive: true, force: true }); }
 });
 
-const worklogFile = path.join(DEFAULT_ROOT, 'site', 'js', 'worklog.js');
-test('CLI -> app -> CLI round trip keeps every session, including a same-date catch-up', { skip: !fs.existsSync(worklogFile) && 'site/js/worklog.js not there yet (generic_stuff-7)' }, async () => {
-  const W = createRequire(import.meta.url)(worklogFile);
+// The app's log core (site/js/logcore.js, owned by the app) is a browser IIFE that sets globalThis.IERMLog.
+const logcoreFile = path.join(DEFAULT_ROOT, 'site', 'js', 'logcore.js');
+test('CLI -> app -> CLI round trip keeps every session, including a same-date catch-up', { skip: !fs.existsSync(logcoreFile) && 'site/js/logcore.js missing' }, async () => {
+  const sandbox = {};
+  vm.runInNewContext(fs.readFileSync(logcoreFile, 'utf8'), sandbox);
+  const W = sandbox.IERMLog;
   const c = loadCourse(DEFAULT_ROOT);
+  const byId = new Map(c.items.map((i) => [i.id, i]));
   const dir = tmp();
   const run = (...a) => quietly(() => main(['--dir', dir, '--today', '2026-12-18', '--yes', '--handle', 'example-rt', ...a]));
   try {
@@ -327,9 +331,10 @@ test('CLI -> app -> CLI round trip keeps every session, including a same-date ca
     await run('--date', '2026-12-18', '--day', 'R2', '--blockers', 'b');
     await run('--date', '2026-12-18', '--day', 'R3');
     const cliText = fs.readFileSync(path.join(dir, 'example-rt', 'log.jsonl'), 'utf8');
-    const state = { v: 1, steps: {}, done: {}, log: {}, notes: {} };
-    const imported = W.importText(state, cliText, c.items.map((i) => i.id));
-    const appText = W.exportText(imported.state || state);
+    const log = {};
+    const r = W.importText(log, cliText, (id) => byId.get(id));
+    assert.equal(r.bad, 0);
+    const appText = W.exportLines(log, '2026-12-18T12:00:00.000Z');
     const appFile = path.join(dir, 'from-app.jsonl');
     fs.writeFileSync(appFile, appText);
     const fromApp = parseLog(appText).entries;
