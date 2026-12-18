@@ -96,7 +96,7 @@ if (course.days.length) {
 
 const resLevel = args.partial ? 'warn' : 'error';
 const exemptDate = new Map(); // file -> Set(line): access dates live in Sources, not on these lines
-const RES_VERB = /(?:^|[.;:!?(]\s*|\bthen\s+|\band\s+|\bfirst\s+)(read|re-read|reread|watch|work through|skim|study|listen to|go through|follow along with)\s+([^.;:!?]*)/gi;
+const RES_VERB = /(?:^|[.;:!?(]\s*|\bthen\s+|\band\s+|\bfirst\s+)(read|re-read|reread|watch(?!\s+(?:for|out)\b)|work through|skim|study|listen to|go through|follow along with)\s+([^.;:!?]*)/gi;
 const OWN_WORK = /^(your|my|own|back|over|aloud|it|this|that|them|these|those|what|how|why|each|every|both|all|any|today|yesterday|tomorrow|again|the (exercise|self-check|outcome|steps?|answers?|output|results?|errors?|warnings?|diff|log|notes?|code|source|profile|report|assembly|disassembly|recall|questions?|trace|table|numbers?|summary|plan|brief|milestone|acceptance|program|file|function|kernel|benchmark|test|tests|commit|message|man page))\b/i;
 const STOP = new Set(['with', 'from', 'into', 'your', 'that', 'this', 'what', 'about', 'guide', 'docs', 'documentation', 'chapter', 'section', 'part', 'edition', 'reference', 'manual', 'paper', 'blog', 'post', 'book', 'course', 'lecture', 'notes', 'page', 'pages', 'introduction', 'overview']);
 const plainOf = (s) => inlineToText(s).toLowerCase().replace(/[^a-z0-9+#]+/g, ' ').trim();
@@ -174,7 +174,7 @@ for (const f of mdFiles) {
   lines.forEach((raw, k) => {
     const ln = k + 1;
     if (ln <= fmEnd) return;
-    const fm = raw.match(/^ {0,3}(`{3,}|~{3,})/);
+    const fm = raw.match(/^\s*(`{3,}|~{3,})/); // fences may be indented under a list item (step bodies)
     if (fm) {
       if (!fence) { fence = fm[1][0]; return; }
       if (raw.trim().startsWith(fence)) { fence = null; return; }

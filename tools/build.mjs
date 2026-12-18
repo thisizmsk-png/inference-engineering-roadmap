@@ -273,7 +273,8 @@ function siteData(course, idx, siteDir) {
     for (const [name, key] of Object.entries(sectionKeys)) if (d.sections[name]) sections[key] = sec(name);
     const linker = makeLinker(course, idx, siteDir, d.file, gloss);
     const steps = d.steps.map((s) => ({
-      n: s.n, minutes: s.minutes, html: md(s.md, d.file).replace(/^<p>([\s\S]*?)<\/p>/, '$1'),
+      n: s.n, minutes: s.minutes, html: md(s.lead, d.file).replace(/^<p>([\s\S]*?)<\/p>$/, '$1'),
+      body: s.body.trim() ? md(s.body, d.file) : '',
       resources: stepResources(s.md, coursePageTest(d)).map((r) => ({
         href: linker(r.url, { textHtml: '' }).href || r.url, label: r.label, action: r.action, external: r.external,
       })),

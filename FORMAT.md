@@ -193,6 +193,43 @@ link (one line per page per step) into a **Today's materials** list at the end o
 title. The learner app shows the same materials as a card with one-click Open buttons and an
 Open button on each step.
 
+#### Read-along step bodies
+
+A step that reads, watches or builds something carries a short body indented under it, so the
+learner can follow along without leaving the step. The step line stays one sentence: the verb,
+the linked material with its precise pointer, and the stop point (the rules above). The body
+adds what to notice, something to type, and the usual mistake.
+
+~~~markdown
+- [ ] **Step 2 · 50 min** Write SAXPY with event timing; for the formula read [Best Practices Guide §9.2.2, "Effective Bandwidth Calculation"](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#effective-bandwidth-calculation), that subsection only.
+  - **Key ideas**
+    - 12 bytes per element: read x, read y, write y.
+    - The first launch pays one-off costs; warm up before timing.
+  - **Try it:**
+
+    ```cuda
+    saxpy<<<grid, block>>>(n, a, x, y);   // warm-up, untimed
+    ```
+  - **Watch for:** repeated runs change y; check correctness on a separate run.
+~~~
+
+- **Labels, in this order, each optional:** `**Key ideas:**` followed by one sentence, or
+  `**Key ideas**` followed by 2 to 4 sub-bullets; `**Try it:**` followed by a blank line and one
+  fenced code block with a language tag (about 15 lines at most) or one sentence;
+  `**Watch for:**` followed by the common mistake in one sentence. Plain sub-bullets (short
+  instructions with no label) are still fine.
+- **Indentation:** label bullets at 2 spaces, their sub-bullets at 4, and the code fence (both
+  fence lines and the code) at 4. Anything less is not part of the step on GitHub.
+- **Original words only.** Key ideas are your own summary, never quoted text. Code is your own.
+- **Links in the body** follow the same rules as the step line (deep URL, listed in Sources). Put
+  the main material on the step line; the body may link a deeper subsection of it.
+- **Which steps:** reading, watching and building steps get a body. "Do the [exercise](#exercise)"
+  and "[self-check](#self-check)" steps do not need one. The step's minutes include the body.
+- **What the tools do:** the checker treats indented code fences as code (so `<<<grid, block>>>`
+  and `#include <x>` are fine) and does not read "Watch for" as an instruction to watch
+  something. The app shows the body inside the step card, open for the current step and
+  collapsed for the others, with a Copy button on each code block.
+
 ### Exercise
 
 What to build or solve, and how the learner knows it is done. Optional sub-heading

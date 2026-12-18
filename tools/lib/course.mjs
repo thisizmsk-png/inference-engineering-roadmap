@@ -92,7 +92,7 @@ export function splitSections(body, bodyLine = 1) {
   let fence = null;
   let h1 = null;
   lines.forEach((l, k) => {
-    const fm = l.match(/^ {0,3}(`{3,}|~{3,})/);
+    const fm = l.match(/^\s*(`{3,}|~{3,})/); // includes fences indented under list items
     if (fm) {
       if (!fence) fence = fm[1][0];
       else if (l.trim().startsWith(fence)) fence = null;
@@ -117,7 +117,7 @@ export function collectAnchors(text) {
   const anchors = new Set();
   let fence = null;
   for (const l of text.split('\n')) {
-    const fm = l.match(/^ {0,3}(`{3,}|~{3,})/);
+    const fm = l.match(/^\s*(`{3,}|~{3,})/); // includes fences indented under list items
     if (fm) {
       if (!fence) { fence = fm[1][0]; continue; }
       if (l.trim().startsWith(fence)) { fence = null; continue; }
@@ -140,7 +140,8 @@ function topLevelItems(lines, startLine) {
       cur = { first: m[1], rest: [], line: startLine + k };
       items.push(cur);
     } else if (cur) {
-      if (/^\s*$/.test(l) || /^\s{2,}/.test(l)) cur.rest.push(l.replace(/^ {1,4}/, ''));
+      // Strip only the item's content indent ("- " is 2 wide) so nested lists keep their depth.
+      if (/^\s*$/.test(l) || /^\s{2,}/.test(l)) cur.rest.push(l.replace(/^ {1,2}/, ''));
       else cur = null; // a non-indented, non-item line ends the list
     }
   });
@@ -157,7 +158,12 @@ export function parseSteps(section) {
   for (const it of topLevelItems(section.lines, section.line + 1)) {
     const m = it.first.match(STEP_RE);
     if (!m) { problems.push({ line: it.line, msg: `step does not match "- [ ] **Step N · M min** text": ${it.first.slice(0, 60)}` }); continue; }
-    steps.push({ n: +m[2], minutes: +m[3], md: [m[4], ...it.rest].join('\n'), line: it.line });
+    // lead: the step sentence (first line plus lazy continuation); body: the nested read-along part.
+    let k = 0;
+    while (k < it.rest.length && !/^\s*$/.test(it.rest[k]) && !/^\s*([-*+]\s|\d{1,9}[.)]\s|`{3,}|~{3,})/.test(it.rest[k])) k++;
+    const lead = [m[4], ...it.rest.slice(0, k)].join('\n');
+    const body = it.rest.slice(k).join('\n').replace(/^\s*\n/, '');
+    steps.push({ n: +m[2], minutes: +m[3], md: [m[4], ...it.rest].join('\n'), lead, body, line: it.line });
   }
   return { steps, problems };
 }
@@ -202,8 +208,15 @@ const MD_LINK = /(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]
 
 // Inline links in a Markdown fragment, ignoring images and code spans.
 export function mdLinks(src) {
-  const clean = String(src).replace(/(`+)[\s\S]*?\1/g, (m) => ' '.repeat(m.length));
-  return [...clean.matchAll(MD_LINK)].filter((m) => !m[1]).map((m) => ({ text: m[2], url: m[3], index: m.index }));
+  // Locate links on a copy with code spans blanked (so `[x](y)` in code is ignored), but take
+  // the text from the original so link text may contain code spans.
+  const orig = String(src);
+  const clean = orig.replace(/(`+)[\s\S]*?\1/g, (m) => ' '.repeat(m.length));
+  return [...clean.matchAll(MD_LINK)].filter((m) => !m[1]).map((m) => {
+    const open = m.index + 1;
+    const close = m.index + 1 + m[2].length; // same length in both strings
+    return { text: orig.slice(open, close), url: m[3], index: m.index };
+  });
 }
 
 export const isExternalUrl = (u) => /^[a-z][a-z0-9+.-]*:/i.test(u);
