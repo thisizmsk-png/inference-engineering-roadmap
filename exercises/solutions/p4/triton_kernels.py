@@ -1,18 +1,42 @@
-"""Phase 4 Triton kernels: fused softmax (Day 104), autotuned matmul (Day 111) and a
-flash-attention forward pass (Day 118). UNTESTED: written without a GPU or Triton install.
+"""Phase 4 Triton kernels: vector add (Day 97), fused softmax (Day 104), autotuned matmul
+(Day 111) and a flash-attention forward pass (Day 118). UNTESTED: written without a GPU or
+Triton install.
 
     python3 triton_kernels.py              # tests and benchmarks on a CUDA GPU
     TRITON_INTERPRET=1 python3 triton_kernels.py --cpu   # correctness only, Triton's CPU interpreter
 
 The interpreter runs the same kernel code with NumPy on the CPU. It is slow and says nothing
-about speed, but it catches indexing and masking bugs before you pay for GPU time.
+about speed, but it catches indexing and masking bugs before you pay for GPU time. Under the
+interpreter the matmul skips autotuning and runs one fixed configuration: the autotuner times
+every config with the GPU driver's benchmark, which a CPU-only machine does not have.
 """
 import argparse
 import math
+import os
 
 import torch
 import triton
 import triton.language as tl
+
+
+def interpreting():
+    return os.environ.get("TRITON_INTERPRET") == "1"
+
+
+# ---------------------------------------------------------------- vector add (Day 97)
+@triton.jit
+def add_kernel(x_ptr, y_ptr, out_ptr, n, BLOCK: tl.constexpr):
+    # One program per BLOCK elements; the mask covers the last, partial block.
+    offs = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+    mask = offs < n
+    tl.store(out_ptr + offs, tl.load(x_ptr + offs, mask=mask) + tl.load(y_ptr + offs, mask=mask), mask=mask)
+
+
+def vector_add(x, y, BLOCK=1024):
+    out = torch.empty_like(x)
+    n = x.numel()
+    add_kernel[(triton.cdiv(n, BLOCK),)](x, y, out, n, BLOCK=BLOCK)
+    return out
 
 
 # ---------------------------------------------------------------- softmax
@@ -48,7 +72,6 @@ def _mm_configs():
     return cfgs
 
 
-@triton.autotune(configs=_mm_configs(), key=["M", "N", "K"])
 @triton.jit
 def matmul_kernel(a_ptr, b_ptr, c_ptr, M, N, K, s_am, s_ak, s_bk, s_bn, s_cm, s_cn,
                   BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr, GROUP: tl.constexpr):
@@ -78,13 +101,23 @@ def matmul_kernel(a_ptr, b_ptr, c_ptr, M, N, K, s_am, s_ak, s_bk, s_bn, s_cm, s_
     tl.store(c, acc.to(c_ptr.dtype.element_ty), mask=(rm[:, None] < M) & (rn[None, :] < N))
 
 
+# The same kernel, wrapped: on a GPU the autotuner benchmarks every config once per (M, N, K).
+matmul_kernel_tuned = triton.autotune(configs=_mm_configs(), key=["M", "N", "K"])(matmul_kernel)
+INTERPRET_CONFIG = dict(BM=32, BN=32, BK=32, GROUP=8)  # one small fixed config, no benchmarking
+
+
 def matmul(a, b):
     M, K = a.shape
     K2, N = b.shape
     assert K == K2
     c = torch.empty((M, N), device=a.device, dtype=a.dtype)
-    grid = lambda meta: (triton.cdiv(M, meta["BM"]) * triton.cdiv(N, meta["BN"]),)
-    matmul_kernel[grid](a, b, c, M, N, K, a.stride(0), a.stride(1), b.stride(0), b.stride(1), c.stride(0), c.stride(1))
+    args = (a, b, c, M, N, K, a.stride(0), a.stride(1), b.stride(0), b.stride(1), c.stride(0), c.stride(1))
+    if interpreting():
+        cfg = INTERPRET_CONFIG
+        matmul_kernel[(triton.cdiv(M, cfg["BM"]) * triton.cdiv(N, cfg["BN"]),)](*args, **cfg)
+    else:
+        grid = lambda meta: (triton.cdiv(M, meta["BM"]) * triton.cdiv(N, meta["BN"]),)
+        matmul_kernel_tuned[grid](*args)
     return c
 
 
@@ -145,7 +178,14 @@ def main():
     ap.add_argument("--cpu", action="store_true", help="small shapes for TRITON_INTERPRET=1")
     a = ap.parse_args()
     dev = "cpu" if a.cpu else "cuda"
+    if a.cpu and not interpreting():
+        ap.error("--cpu needs TRITON_INTERPRET=1 in the environment")
     torch.manual_seed(0)
+
+    xs = torch.randn(1000 if a.cpu else 1 << 24, device=dev)  # 1000: not a multiple of BLOCK
+    ys = torch.randn_like(xs)
+    torch.testing.assert_close(vector_add(xs, ys), xs + ys, atol=0, rtol=0)
+    print("vector add: PASS (a partial last block)")
 
     x = torch.randn(64 if a.cpu else 4096, 1000 if a.cpu else 4096, device=dev)
     torch.testing.assert_close(softmax(x), torch.softmax(x, dim=-1), atol=1e-6, rtol=1e-5)

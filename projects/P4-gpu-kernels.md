@@ -16,7 +16,8 @@ what they change end to end.
 
 GPU time is rented by the hour (Day 94 plans a budget of roughly 25 GPU-hours on an L4-class
 card). Every GPU day also has a CPU-only path: Triton's interpreter (`TRITON_INTERPRET=1`)
-checks correctness, and the paper-and-pencil models in `gpu_sim.py` let you reason about
+checks correctness (run one fixed kernel configuration there: autotuning benchmarks every
+configuration with the GPU driver, which a CPU-only machine does not have), and the paper-and-pencil models in `gpu_sim.py` let you reason about
 coalescing, bank conflicts and occupancy without a GPU.
 
 ## Spec
