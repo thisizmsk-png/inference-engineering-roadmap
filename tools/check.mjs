@@ -162,6 +162,11 @@ const mdFiles = walk(args.root, (p) => p.endsWith('.md')).filter((p) => {
 });
 const dayFiles = new Set(course.days.map((d) => d.file));
 const LINK = /(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
+// Pages known to have moved (they now return 404). The checker runs offline, so it cannot test
+// external links itself; when a link check finds a moved page, add it here so it never comes back.
+const MOVED = [
+  { from: 'https://docs.nvidia.com/cuda/cuda-c-programming-guide', to: 'https://docs.nvidia.com/cuda/cuda-programming-guide/' },
+];
 const EMOJI = /\p{Extended_Pictographic}/u;
 
 for (const f of mdFiles) {
@@ -195,6 +200,8 @@ for (const f of mdFiles) {
       if (/^[a-z][a-z0-9+.-]*:/i.test(url)) {
         if (bang) add(f, ln, `image loads from outside the repository: ${url}`);
         if (!/^https:\/\//i.test(url)) add(f, ln, `external link must use https: ${url}`);
+        const moved = MOVED.find((x) => url.toLowerCase().startsWith(x.from.toLowerCase()));
+        if (moved) add(f, ln, `link to a page that has moved: ${url}; use the page under ${moved.to}`);
         if (strictSources && !exemptDate.get(f)?.has(ln) && !/accessed \d{4}-\d{2}-\d{2}/.test(line)) add(f, ln, `external link without "accessed YYYY-MM-DD": ${url}`, dayFiles.has(f) ? 'error' : 'warn');
         continue;
       }

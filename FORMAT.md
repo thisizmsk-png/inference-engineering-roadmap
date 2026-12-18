@@ -274,10 +274,12 @@ One short paragraph and a relative link to the project section it advances, for 
 The bibliography: every work the day uses, including every page a step links inline (see
 "Materials in steps"). A list. Every external link carries an access date in the form
 `accessed YYYY-MM-DD` on the same line. Books are cited with chapter pointers and no quoted
-text.
+text. The checker works offline, so it cannot tell whether a page still exists: check new
+links in a browser, and when a page moves, add it to `MOVED` in `tools/check.mjs` so the old
+address is flagged everywhere.
 
 ```markdown
-- [CUDA C++ Programming Guide, §5.3](https://docs.nvidia.com/cuda/cuda-c-programming-guide/), accessed 2026-12-18
+- [CUDA Programming Guide §2.3.4.1, "Coalesced Global Memory Access"](https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html#writing-cuda-kernels-coalesced-global-memory-access), accessed 2026-12-18
 - Book: *Inference Engineering* (Philip Kiely), chapter 4, the part on batching.
 ```
 
