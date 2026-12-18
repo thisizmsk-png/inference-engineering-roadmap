@@ -62,6 +62,25 @@
     </div>
   </div>
 
+  <dialog id="help" class="help" aria-labelledby="help-title">
+    <h2 id="help-title">Keyboard shortcuts</h2>
+    <p class="section-note">On a day page and in a session. They never fire while you type in a field.</p>
+    <table class="keys">
+      <tbody>
+        <tr><th scope="row"><kbd>j</kbd> <kbd>k</kbd></th><td>Next or previous step</td></tr>
+        <tr><th scope="row"><kbd>x</kbd></th><td>Tick or untick the step</td></tr>
+        <tr><th scope="row"><kbd>t</kbd></th><td>Start or pause the step&rsquo;s timer</td></tr>
+        <tr><th scope="row"><kbd>o</kbd></th><td>Open the step&rsquo;s material in a new tab</td></tr>
+        <tr><th scope="row"><kbd>s</kbd></th><td>Start or resume the guided session</td></tr>
+        <tr><th scope="row"><kbd>n</kbd> <kbd>p</kbd></th><td>Next or previous stage in a session</td></tr>
+        <tr><th scope="row"><kbd>?</kbd></th><td>Show this list</td></tr>
+        <tr><th scope="row"><kbd>Esc</kbd></th><td>Close this list</td></tr>
+      </tbody>
+    </table>
+    <label class="choice"><input type="checkbox" id="keys-on"> Single-key shortcuts on</label>
+    <div class="btn-row"><button type="button" class="btn" id="help-close">Close</button></div>
+  </dialog>
+
   <script src="data/course.js"></script>
   <script src="js/app.js"></script>
 </body>

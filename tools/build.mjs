@@ -278,7 +278,13 @@ function siteData(course, idx, siteDir) {
         href: linker(r.url, { textHtml: '' }).href || r.url, label: r.label, action: r.action, external: r.external,
       })),
     }));
-    const qa = (c) => ({ n: c.n, q: md(c.qmd, d.file).replace(/^<p>([\s\S]*?)<\/p>$/, '$1'), a: md(c.amd, d.file) });
+    // A trailing "([Day N](…))" names the day a recall question comes from; the app shows it as "From Day N".
+    const qa = (c) => {
+      const m = c.qmd.match(/\s*\(\s*\[Day\s+([^\]]+?)\]\([^)]*\)\s*\)\s*\.?\s*$/);
+      const from = m && idx.byId.has(m[1].trim()) ? m[1].trim() : null;
+      const qmd = from ? c.qmd.slice(0, m.index) : c.qmd;
+      return { n: c.n, q: md(qmd, d.file).replace(/^<p>([\s\S]*?)<\/p>$/, '$1'), a: md(c.amd, d.file), from };
+    };
     const checks = d.checks.map(qa);
     const recall = d.recall.map(qa);
     if (!recall.length && d.sections.Recall) sections.recallNote = sec('Recall');

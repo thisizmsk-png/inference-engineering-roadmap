@@ -184,8 +184,8 @@
   function grade(key, ok) {
     var t = today();
     var c = S.cards[key];
-    var box = !c ? 0 : ok ? Math.min(c.box + 1, INTERVALS.length - 1) : 0;
-    if (!c) box = 0;
+    // Easy moves one box out (a new card starts at 3 days); Hard goes back to tomorrow.
+    var box = ok ? Math.min((c ? c.box : 0) + 1, INTERVALS.length - 1) : 0;
     S.cards[key] = { box: box, due: addDays(t, INTERVALS[box]), added: c ? c.added : t, last: t, seen: ((c && c.seen) || 0) + 1 };
     save();
     return S.cards[key];
@@ -265,7 +265,8 @@
     });
     chip.hidden = false;
     chip.href = '#/day/' + encodeURIComponent(T.dayId) + '/steps';
-    chip.textContent = 'Day ' + T.dayId + ', step ' + T.n + ': ' + text + (T.running ? '' : ' (paused)');
+    chip.textContent = 'Step ' + T.n + ' · ' + text.replace(' left', '') + (T.running ? '' : ', paused');
+    chip.setAttribute('aria-label', 'Timer for Day ' + T.dayId + ', step ' + T.n + ': ' + text + (T.running ? '' : ', paused') + '. Go to the step.');
   }
   function timerControls(d, step) {
     var key = timerKey(d, step.n);
@@ -295,21 +296,124 @@
   // ---------------------------------------------------------------------------------------
   // Shared fragments
 
-  function qaItem(d, kind, c, prefix) {
+  // A question as a flashcard: answer from memory, reveal, rate Easy or Hard (feeds the review queue).
+  function qaItem(d, kind, c, prefix, pos, of) {
     var key = cardKey(d, kind, c.n);
     var id = (prefix || 'q') + '-' + d.id + '-' + kind + c.n;
     var card = S.cards[key];
-    var known = card ? '<p class="qa-result">' + esc(card.last ? 'Reviewed. ' + nextReviewText(card) : 'In your review queue. ' + nextReviewText(card)) + '</p>' : '';
-    return '<li class="qa" data-card="' + esc(key) + '">' +
-      '<div class="qa-q"><span class="qa-n">Q' + c.n + '</span><div>' + c.q + '</div></div>' +
-      '<div class="qa-actions"><button type="button" class="btn small" data-action="reveal" aria-expanded="false" aria-controls="' + id + '">Show answer<span class="sr-only"> to question ' + c.n + '</span></button></div>' +
+    var src = c.from && dayById.get(c.from);
+    var known = card ? '<p class="qa-result">' + esc(card.last ? 'Rated. ' + nextReviewText(card) : 'In your review queue. ' + nextReviewText(card)) + '</p>' : '';
+    return '<li class="qa card" data-card="' + esc(key) + '">' +
+      '<p class="card-meta"><span>Card ' + (pos || c.n) + ' of ' + (of || c.n) + '</span>' +
+        (src ? '<span>From ' + dayLink(src) + '</span>' : '') + '</p>' +
+      '<div class="qa-q">' + c.q + '</div>' +
+      '<div class="qa-actions"><button type="button" class="btn small" data-action="reveal" aria-expanded="false" aria-controls="' + id + '">Show answer<span class="sr-only"> to card ' + (pos || c.n) + '</span></button></div>' +
       '<div class="qa-answer" id="' + id + '" hidden>' +
         '<div class="prose">' + c.a + '</div>' +
-        '<div class="grade" role="group" aria-labelledby="' + id + '-gl"><span class="grade-label" id="' + id + '-gl">Did you know it?</span>' +
-          '<button type="button" class="btn small" data-action="grade" data-ok="1">Yes, I knew it</button>' +
-          '<button type="button" class="btn small" data-action="grade" data-ok="0">Not yet</button></div>' +
+        '<div class="grade" role="group" aria-labelledby="' + id + '-gl"><span class="grade-label" id="' + id + '-gl">How was it?</span>' +
+          '<button type="button" class="btn small" data-action="grade" data-ok="1">Easy<span class="sr-only">: I knew it</span></button>' +
+          '<button type="button" class="btn small" data-action="grade" data-ok="0">Hard<span class="sr-only">: show it again soon</span></button></div>' +
         '<p class="qa-result" data-result></p>' +
       '</div>' + known + '</li>';
+  }
+  function cardList(d, kind, list, prefix) {
+    return '<ol class="qa-list cards">' + list.map(function (c, i) { return qaItem(d, kind, c, prefix, i + 1, list.length); }).join('') + '</ol>';
+  }
+  var RATE_NOTE = 'Answer from memory, then show the answer. Easy sends the card further out each time (3, 7, 21, then 60 days); Hard brings it back tomorrow.';
+
+  // ---- materials, steps, progress ---------------------------------------------------------
+
+  function resourcesOf(d) {
+    var out = [];
+    d.steps.forEach(function (s) { (s.resources || []).forEach(function (r) { out.push({ step: s, r: r }); }); });
+    return out;
+  }
+  function currentStepN(d) {
+    var done = stepsDone(d);
+    for (var i = 0; i < d.steps.length; i++) if (done.indexOf(d.steps[i].n) < 0) return d.steps[i].n;
+    return null;
+  }
+  function openLink(r, cls, extra) {
+    return '<a class="btn ' + (cls || '') + '" href="' + esc(r.href) + '"' + (r.external ? ' target="_blank" rel="noopener noreferrer"' : '') + ' data-open>' +
+      'Open<span class="sr-only"> ' + esc(r.label) + (extra || '') + (r.external ? ' (opens in a new tab)' : '') + '</span></a>';
+  }
+  function materialsCard(d) {
+    var list = resourcesOf(d);
+    if (!list.length) return '<p class="section-note">Nothing to open outside this page today: everything you need is in the steps.</p>';
+    return '<ol class="materials">' + list.map(function (x) {
+      return '<li class="material">' +
+        '<div class="material-text"><span class="material-step">Step ' + x.step.n + ' · ' + x.step.minutes + ' min</span>' +
+        '<span class="material-label">' + esc(x.r.label) + '</span>' +
+        (x.r.action && !/^open$/i.test(x.r.action) ? '<span class="material-action">' + esc(x.r.action) + '</span>' : '') + '</div>' +
+        openLink(x.r, 'primary open-btn', ', for step ' + x.step.n) + '</li>';
+    }).join('') + '</ol>';
+  }
+  function stepCard(d, s, done, cur, single) {
+    var id = 'st-' + d.id + '-' + s.n;
+    var on = done.indexOf(s.n) >= 0;
+    var res = (s.resources || []);
+    return '<li class="step' + (on ? ' is-done' : '') + (s.n === cur ? ' is-current' : '') + '" data-step="' + s.n + '" id="step-' + s.n + '" tabindex="-1"' + (s.n === cur ? ' aria-current="step"' : '') + '>' +
+      '<div class="step-check"><input type="checkbox" id="' + id + '" data-action="step" data-n="' + s.n + '"' + (on ? ' checked' : '') + ' aria-describedby="' + id + '-body"></div>' +
+      '<div class="step-head"><label for="' + id + '" id="' + id + '-l">' + (single ? 'Mark step ' + s.n + ' done' : 'Step ' + s.n + '<span class="sr-only"> done</span>') + '</label><span class="step-mins">' + s.minutes + ' min</span><span class="step-flag">Up next</span></div>' +
+      '<div class="step-body" id="' + id + '-body">' + s.html + '</div>' +
+      (res.length ? '<div class="step-res">' + res.map(function (r) {
+        return '<a class="res-link" href="' + esc(r.href) + '"' + (r.external ? ' target="_blank" rel="noopener noreferrer"' : '') + ' data-open>' +
+          '<span class="res-verb">Open</span><span class="res-label">' + esc(r.label) + '</span>' + (r.external ? '<span class="res-hint" aria-hidden="true">new tab</span><span class="sr-only"> (opens in a new tab)</span>' : '') + '</a>';
+      }).join('') + '</div>' : '') +
+      '<div class="step-foot"><div class="step-timer" data-n="' + s.n + '">' + timerControls(d, s) + '</div>' +
+        '<button type="button" class="btn small btn-next" data-action="step-next" data-n="' + s.n + '">Done, ' + (s.n < d.steps.length ? 'next step' : 'finish steps') + '<span class="sr-only"> (step ' + s.n + ')</span></button></div>' +
+      '</li>';
+  }
+  function progressText(d) {
+    var done = stepsDone(d);
+    var total = d.steps.reduce(function (a, s) { return a + s.minutes; }, 0);
+    var m = d.steps.reduce(function (a, s) { return a + (done.indexOf(s.n) >= 0 ? s.minutes : 0); }, 0);
+    return done.length + ' of ' + plural(d.steps.length, 'step') + ' done · ' + m + ' of ' + total + ' min';
+  }
+  function progressHtml(d) {
+    return '<div class="day-progress"><progress id="day-prog" max="' + d.steps.length + '" value="' + stepsDone(d).length + '" aria-labelledby="day-prog-l"></progress>' +
+      '<p id="day-prog-l">' + progressText(d) + '</p></div>';
+  }
+  function refreshSteps(d) {
+    var done = stepsDone(d), cur = currentStepN(d);
+    view.querySelectorAll('.step[data-step]').forEach(function (li) {
+      var n = +li.getAttribute('data-step');
+      var on = done.indexOf(n) >= 0;
+      li.classList.toggle('is-done', on);
+      li.classList.toggle('is-current', n === cur);
+      if (n === cur) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      var cb = li.querySelector('input[data-action="step"]');
+      if (cb) cb.checked = on;
+    });
+    var p = document.getElementById('day-prog');
+    if (p) { p.value = done.length; document.getElementById('day-prog-l').textContent = progressText(d); }
+    var sum = document.getElementById('steps-summary');
+    if (sum) sum.textContent = stepsSummary(d);
+    var start = document.getElementById('start-session');
+    if (start) {
+      start.setAttribute('href', sessionHref(d, sessionResume(d)));
+      start.textContent = isDone(d) ? 'Open as a session' : done.length ? 'Resume session' : 'Start session';
+    }
+  }
+  function setStep(d, n, on) {
+    var list = stepsDone(d).filter(function (x) { return x !== n; });
+    if (on) list.push(n);
+    list.sort(function (x, y) { return x - y; });
+    S.steps[d.id] = list;
+    save();
+    if (on && T && T.key === timerKey(d, n)) resetTimer();
+    refreshSteps(d);
+  }
+  function focusEl(el) {
+    if (!el) return;
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'nearest' });
+  }
+  // The step the keyboard acts on: the one holding focus, else the current one.
+  function activeStepLi() {
+    var a = document.activeElement && document.activeElement.closest && document.activeElement.closest('.step[data-step]');
+    return a || view.querySelector('.step.is-current') || view.querySelector('.step[data-step]');
   }
 
   function cellHtml(d, status, isCurrent, focusable) {
@@ -336,7 +440,7 @@
         (s > 1 ? 'Your streak is ' + plural(s, 'day') + '.' : 'That starts your streak.') + '</p></div>';
     }
     if (h.kind === 'first') {
-      return '<div class="notice" id="habit"><p><strong>Your first day.</strong> Work through the steps in order. When you finish, log the day at the bottom of the page. On a bad day, do the minimum viable day (' + d.minMinutes + ' min) instead; it still counts.</p></div>';
+      return '<div class="notice" id="habit"><p><strong>Your first day.</strong> Press Start session and the app walks you through it. On a bad day, do the minimum viable day (' + d.minMinutes + ' min) instead; it still counts.</p></div>';
     }
     if (h.kind === 'keep') {
       return '<div class="notice" id="habit"><p><strong>Streak: ' + plural(s, 'day') + '.</strong> Log today to keep it going. Short on time? The minimum viable day takes ' + d.minMinutes + ' min.</p></div>';
@@ -368,30 +472,22 @@
         (note ? '<p class="section-note">' + note + '</p>' : '') + inner + '</section>');
     }
 
+    var cur = currentStepN(d);
+    section('materials', 'Today’s materials', materialsCard(d));
     section('outcome', 'Outcome', '<div class="prose outcome">' + d.outcome + '</div>');
-    if (d.sections.before) section('before-you-start', 'Before you start', '<div class="prose">' + d.sections.before + '</div>');
+    if (d.sections.before) section('before-you-start', 'Before you start', '<div class="prose" data-tasks="before">' + d.sections.before + '</div>');
     if (d.recall.length) {
-      section('recall', 'Recall', '<ol class="qa-list">' + d.recall.map(function (c) { return qaItem(d, 'r', c); }).join('') + '</ol>',
-        'Answer from memory before today’s work, then check. Your answers feed the review queue.');
+      section('recall', 'Recall', cardList(d, 'r', d.recall), 'Warm up before today’s work. ' + RATE_NOTE);
     } else if (d.sections.recallNote) {
       section('recall', 'Recall', '<div class="prose">' + d.sections.recallNote + '</div>');
     }
     section('steps', 'Steps',
       '<p class="steps-summary" id="steps-summary">' + stepsSummary(d) + '</p>' +
-      '<ol class="steps">' + d.steps.map(function (s) {
-        var id = 'st-' + d.id + '-' + s.n;
-        var on = done.indexOf(s.n) >= 0;
-        return '<li class="step' + (on ? ' is-done' : '') + '">' +
-          '<div class="step-check"><input type="checkbox" id="' + id + '" data-action="step" data-n="' + s.n + '"' + (on ? ' checked' : '') + ' aria-describedby="' + id + '-body"></div>' +
-          '<div class="step-head"><label for="' + id + '">Step ' + s.n + '<span class="sr-only"> done</span></label><span class="step-mins">' + s.minutes + ' min</span></div>' +
-          '<div class="step-body" id="' + id + '-body">' + s.html + '</div>' +
-          '<div class="step-timer" data-n="' + s.n + '">' + timerControls(d, s) + '</div></li>';
-      }).join('') + '</ol>');
-    if (d.sections.exercise) section('exercise', 'Exercise', '<div class="prose">' + d.sections.exercise + '</div>');
-    if (d.sections.mvd) section('minimum-viable-day', 'Minimum viable day', '<div class="prose">' + d.sections.mvd + '</div>', 'For a bad day: ' + d.minMinutes + ' minutes or less, and it still keeps your streak.');
-    if (d.checks.length) section('self-check', 'Self-check', '<ol class="qa-list">' + d.checks.map(function (c) { return qaItem(d, 's', c); }).join('') + '</ol>',
-      'Answer first, then reveal. Each answer you grade is scheduled for review after about 1, 3, 7 and 21 days.');
-    if (d.sections.milestone) section('project-milestone', 'Project milestone', '<div class="prose">' + d.sections.milestone + '</div>');
+      '<ol class="steps">' + d.steps.map(function (s) { return stepCard(d, s, done, cur); }).join('') + '</ol>');
+    if (d.sections.exercise) section('exercise', 'Exercise', '<div class="prose" data-tasks="exercise">' + d.sections.exercise + '</div>');
+    if (d.sections.mvd) section('minimum-viable-day', 'Minimum viable day', '<div class="prose" data-tasks="mvd">' + d.sections.mvd + '</div>', 'For a bad day: ' + d.minMinutes + ' minutes or less, and it still keeps your streak.');
+    if (d.checks.length) section('self-check', 'Self-check', cardList(d, 's', d.checks), RATE_NOTE);
+    if (d.sections.milestone) section('project-milestone', 'Project milestone', '<div class="prose" data-tasks="milestone">' + d.sections.milestone + '</div>');
     if (d.sections.sources) section('sources', 'Sources', '<div class="prose">' + d.sections.sources + '</div>');
     if (d.sections.carry) section('carry-forward', 'Carry forward', '<div class="prose">' + d.sections.carry + '</div>');
     section('notes', 'Your notes',
@@ -434,8 +530,10 @@
       nav: isToday ? 'today' : (currentDay() === d ? 'today' : 'map'),
       html: '<div class="with-rail"><article class="day" aria-labelledby="day-title">' + crumbs +
         '<h1 id="day-title" tabindex="-1">' + esc(dayName(d)) + '</h1>' + meta +
-        (isToday ? '<div style="margin-top:1.25rem">' + habitNotice(d) + '</div>' : '') +
-        (isToday && /^R/.test(d.id) && mainDays.length ? '<div class="btn-row" style="margin-top:.75rem"><p class="section-note" style="margin:0">The ramp-up is optional. Already comfortable with these basics?</p><button type="button" class="btn small" data-action="skip-ramp">Skip to Day 1</button></div>' : '') +
+        (isToday && showOnboarding() ? onboarding(d) : '') +
+        dayToolbar(d) + progressHtml(d) +
+        (isToday && !showOnboarding() && !mvdLoggedFor(d) ? '<div class="habit-wrap">' + habitNotice(d) + '</div>' : '') +
+        (isToday && /^R/.test(d.id) && mainDays.length && !showOnboarding() ? '<div class="btn-row ramp-skip"><p class="section-note">The ramp-up is optional. Already comfortable with these basics?</p><button type="button" class="btn small" data-action="skip-ramp">Skip to Day 1</button></div>' : '') +
         sections.join('') + pager + '</article>' + rail + '</div>',
     };
   }
@@ -473,6 +571,121 @@
         ? '<button type="button" class="btn link" data-action="unlog">Undo today’s log</button>'
         : '<button type="button" class="btn" data-action="log-mvd">Log minimum viable day (' + mins(d.minMinutes) + ')</button>') +
       '</div>';
+  }
+
+  function showOnboarding() {
+    if (S.settings.onboarded) return false;
+    if (logDates().length) return false;
+    return !Object.keys(S.steps).some(function (k) { return S.steps[k] && S.steps[k].length; });
+  }
+  function onboarding(d) {
+    var ramp = /^R/.test(d.id);
+    return '<section class="onboard" aria-labelledby="onboard-h"><h2 id="onboard-h">How this works</h2><ol>' +
+      '<li><strong>Start here.</strong> ' + (ramp
+        ? 'Day R1 begins an optional 10-day ramp-up: terminal and Git, C, Python and the maths you need. Comfortable with those already? <button type="button" class="btn link small" data-action="skip-ramp">Skip to Day 1</button>'
+        : 'This is the first day on your path. Every day ends with a Next link, so you never have to choose what to study.') + '</li>' +
+      '<li><strong>Press Start session.</strong> It walks you through the day one screen at a time: open the materials, do each step with its own timer, then the exercise and the self-check.</li>' +
+      '<li><strong>Log the day when you finish.</strong> Each logged day grows your streak. Short on time? The minimum viable day (' + mins(d.minMinutes) + ') still counts. The one rule: never miss twice.</li>' +
+      '<li><strong>Cards come back to you.</strong> Rate each self-check card Easy or Hard. Review brings it back: Easy pushes it further out (3, 7, 21 days), Hard brings it back tomorrow.</li>' +
+      '</ol><div class="btn-row"><button type="button" class="btn" data-action="onboarded">Got it</button>' +
+      '<span class="section-note">Press <kbd>?</kbd> any time for keyboard shortcuts.</span></div></section>';
+  }
+  function mvdLoggedFor(d) { var e = S.log[today()]; return !!(e && e.kind === 'mvd' && e.day === d.id); }
+  function dayToolbar(d) {
+    var e = S.log[today()];
+    var mvdToday = e && e.kind === 'mvd' && e.day === d.id;
+    var label = isDone(d) ? 'Open as a session' : stepsDone(d).length ? 'Resume session' : 'Start session';
+    return '<div class="day-toolbar">' +
+      '<a class="btn primary" id="start-session" href="#/day/' + esc(d.id) + '/session/' + sessionResume(d) + '">' + label + '</a>' +
+      (isDone(d) ? '' : mvdToday
+        ? '<p class="toolbar-status" id="quick-mvd-status" tabindex="-1"><strong>Minimum viable day logged.</strong> Streak safe. <button type="button" class="btn link small" data-action="unlog">Undo</button></p>'
+        : '<button type="button" class="btn" data-action="quick-mvd" id="quick-mvd">I did the minimum viable day<span class="sr-only">, log ' + mins(d.minMinutes) + ' for today</span></button>') +
+      '<button type="button" class="btn link shortcuts-btn" data-action="help" aria-haspopup="dialog">Shortcuts <kbd>?</kbd></button>' +
+      '</div>';
+  }
+
+  // ---- guided session: one stage per screen ------------------------------------------------
+
+  function stepWants(s, what) {
+    var t = s.html.replace(/<[^>]+>/g, ' ');
+    if (what === 'exercise') return /\/exercise"/.test(s.html) || /^\s*(do|finish|complete|start|work on)\s+(the\s+)?exercise\b/i.test(t);
+    return /\/self-check"/.test(s.html) || /^\s*(answer|do|take)\s+(the\s+)?self-check\b/i.test(t);
+  }
+  function sessionStages(d) {
+    var st = [];
+    var hasEx = !!d.sections.exercise, hasSc = d.checks.length > 0;
+    var exIn = false, scIn = false;
+    if (resourcesOf(d).length) st.push({ kind: 'materials', title: 'Today’s materials' });
+    if (d.recall.length) st.push({ kind: 'recall', title: 'Warm up: recall' });
+    d.steps.forEach(function (s) {
+      var ex = hasEx && !exIn && stepWants(s, 'exercise');
+      var sc = hasSc && !scIn && stepWants(s, 'self-check');
+      exIn = exIn || ex; scIn = scIn || sc;
+      st.push({ kind: 'step', step: s, title: 'Step ' + s.n, ex: ex, sc: sc });
+    });
+    if (hasEx && !exIn) st.push({ kind: 'exercise', title: 'Exercise' });
+    if (hasSc && !scIn) st.push({ kind: 'checks', title: 'Self-check' });
+    st.push({ kind: 'log', title: 'Log the day' });
+    return st;
+  }
+  function sessionResume(d) {
+    var cur = currentStepN(d);
+    var st = sessionStages(d);
+    if (cur === null) return st.length - 1;
+    if (!stepsDone(d).length) return 0;
+    for (var i = 0; i < st.length; i++) if (st[i].kind === 'step' && st[i].step.n === cur) return i;
+    return 0;
+  }
+  function sessionHref(d, k) { return '#/day/' + esc(d.id) + '/session/' + k; }
+
+  function viewSession(d, k) {
+    var st = sessionStages(d);
+    k = Math.max(0, Math.min(st.length - 1, isNaN(k) ? 0 : k));
+    var s = st[k];
+    var done = stepsDone(d);
+    var body = '';
+    var primary = '<a class="btn primary" id="session-next" href="' + sessionHref(d, k + 1) + '">Continue</a>';
+    if (s.kind === 'materials') {
+      body = '<p class="lede">Open what today needs. Each link opens in a new tab, so this session stays where it is.</p>' + materialsCard(d);
+      primary = '<a class="btn primary" id="session-next" href="' + sessionHref(d, k + 1) + '">Start ' + esc(st[k + 1].title.toLowerCase()) + '</a>';
+    } else if (s.kind === 'recall') {
+      body = '<p class="lede">' + RATE_NOTE + '</p>' + cardList(d, 'r', d.recall, 'ss');
+    } else if (s.kind === 'step') {
+      body = '<ol class="steps single">' + stepCard(d, s.step, done, s.step.n, true) + '</ol>' +
+        (s.ex ? '<section class="stage-extra" aria-labelledby="ss-ex"><h2 id="ss-ex">Exercise</h2><div class="prose" data-tasks="exercise">' + d.sections.exercise + '</div></section>' : '') +
+        (s.sc ? '<section class="stage-extra" aria-labelledby="ss-sc"><h2 id="ss-sc">Self-check</h2><p class="section-note">' + RATE_NOTE + '</p>' + cardList(d, 's', d.checks, 'ss') + '</section>' : '');
+      primary = done.indexOf(s.step.n) >= 0
+        ? '<a class="btn primary" id="session-next" href="' + sessionHref(d, k + 1) + '">Continue</a>'
+        : '<button type="button" class="btn primary" id="session-next" data-action="session-done" data-n="' + s.step.n + '" data-k="' + k + '">Mark step ' + s.step.n + ' done and continue</button>';
+    } else if (s.kind === 'exercise') {
+      body = '<div class="prose" data-tasks="exercise">' + d.sections.exercise + '</div>';
+    } else if (s.kind === 'checks') {
+      body = '<p class="lede">' + RATE_NOTE + '</p>' + cardList(d, 's', d.checks, 'ss');
+    } else {
+      var left = d.steps.filter(function (x) { return done.indexOf(x.n) < 0; });
+      body = '<p class="lede">' + (left.length
+        ? 'You ticked ' + done.length + ' of ' + plural(d.steps.length, 'step') + '. Finish the rest, or log the minimum viable day to keep your streak.'
+        : 'Every step is ticked. Log the day to grow your streak and queue its cards for review.') + '</p>' + logPanel(d);
+      primary = '';
+    }
+    var stepper = '<ol class="stepper">' + st.map(function (x, i) {
+      var ok = x.kind === 'step' && done.indexOf(x.step.n) >= 0;
+      return '<li' + (i === k ? ' aria-current="step"' : '') + (ok ? ' class="is-done"' : '') + '><a href="' + sessionHref(d, i) + '">' + esc(x.title) + (ok ? '<span class="sr-only"> (done)</span>' : '') + '</a></li>';
+    }).join('') + '</ol>';
+    currentView = { day: d, session: k, stages: st };
+    return {
+      title: s.title + ' · Session · ' + dayName(d),
+      nav: currentDay() === d ? 'today' : 'map',
+      html: '<div class="session" aria-labelledby="stage-title">' +
+        '<div class="session-head"><p class="session-day"><a href="#/day/' + esc(d.id) + '">' + esc(dayName(d)) + '</a></p>' +
+          '<a class="btn small" href="#/day/' + esc(d.id) + '" id="session-exit">Exit session</a></div>' +
+        '<div class="session-progress"><progress max="' + st.length + '" value="' + (k + 1) + '" aria-labelledby="session-pos"></progress>' +
+          '<p id="session-pos">Stage ' + (k + 1) + ' of ' + st.length + '</p></div>' +
+        '<nav class="stepper-wrap" aria-label="Session stages">' + stepper + '</nav>' +
+        '<section class="stage"><h1 id="stage-title" tabindex="-1">' + esc(s.title) + (s.kind === 'step' ? '<span class="stage-mins"> · ' + s.step.minutes + ' min</span>' : '') + '</h1>' + body + '</section>' +
+        '<div class="stage-nav">' + (k > 0 ? '<a class="btn" id="session-back" href="' + sessionHref(d, k - 1) + '">Back</a>' : '<span></span>') + primary + '</div>' +
+        '</div>',
+    };
   }
 
   function viewMap(anchor) {
@@ -536,7 +749,7 @@
     var total = Object.keys(S.cards).length;
     currentView = {};
     if (!reviewSession || reviewSession.date !== today()) reviewSession = { date: today(), done: 0 };
-    var head = '<div class="page-head"><h1 tabindex="-1">Review</h1><p class="lede">Questions from days you finished come back after about 1, 3, 7 and 21 days. Answer from memory, reveal, then grade yourself honestly.</p></div>';
+    var head = '<div class="page-head"><h1 tabindex="-1">Review</h1><p class="lede">Cards from days you finished come back on a schedule: Easy pushes a card further out (3, 7, 21, then 60 days), Hard brings it back tomorrow. Answer from memory, then reveal and rate honestly.</p></div>';
     if (!due.length) {
       var upcoming = Object.keys(S.cards).map(function (k) { return S.cards[k].due; }).sort()[0];
       return {
@@ -553,7 +766,7 @@
       html: head + '<p id="review-count" class="section-note">' + plural(due.length, 'question') + ' due today' + (reviewSession.done ? ', ' + reviewSession.done + ' reviewed so far' : '') + '.</p>' +
         '<div class="review-card"><h2 id="review-q" tabindex="-1" class="sr-only">Question from Day ' + esc(c.day.id) + '</h2>' +
         '<p class="review-source">From ' + dayLink(c.day) + ', ' + list + '</p>' +
-        '<ol class="qa-list">' + qaItem(c.day, c.kind, c.q, 'rv').replace('<p class="qa-result">', '<p class="qa-result" hidden>') + '</ol></div>',
+        '<ol class="qa-list">' + qaItem(c.day, c.kind, c.q, 'rv', 1, due.length).replace('<p class="qa-result">', '<p class="qa-result" hidden>') + '</ol></div>',
     };
   }
 
@@ -774,6 +987,7 @@
       case 'today': r = viewDay(currentDay(), true); break;
       case 'day': {
         var d = dayById.get(parts[1]);
+        if (d && parts[2] === 'session') { r = viewSession(d, parseInt(parts[3], 10)); break; }
         r = d ? viewDay(d, d === currentDay()) : viewNotFound('Day ' + (parts[1] || ''));
         if (d) r.anchor = parts[2];
         break;
@@ -833,16 +1047,19 @@
   // Task lists inside the content ("Done when" checklists) become real checkboxes, saved per day.
   function enhanceTasks(d) {
     var ticked = Array.isArray(S.tasks[d.id]) ? S.tasks[d.id] : [];
-    view.querySelectorAll('.prose li.task > input[type="checkbox"]').forEach(function (box, i) {
-      var li = box.parentNode;
-      var text = li.textContent.replace(/\s+/g, ' ').trim();
-      box.disabled = false;
-      box.removeAttribute('aria-label');
-      box.id = 'task-' + d.id + '-' + i;
-      box.setAttribute('data-action', 'task');
-      box.setAttribute('data-i', String(i));
-      box.checked = ticked.indexOf(i) >= 0;
-      box.setAttribute('aria-label', text.length > 140 ? text.slice(0, 137) + '...' : text);
+    view.querySelectorAll('[data-tasks]').forEach(function (wrap) {
+      var scope = wrap.getAttribute('data-tasks');
+      wrap.querySelectorAll('li.task > input[type="checkbox"]').forEach(function (box, i) {
+        var li = box.parentNode;
+        var text = li.textContent.replace(/\s+/g, ' ').trim();
+        var key = scope + ':' + i;
+        box.disabled = false;
+        box.id = 'task-' + d.id + '-' + scope + '-' + i;
+        box.setAttribute('data-action', 'task');
+        box.setAttribute('data-i', key);
+        box.checked = ticked.indexOf(key) >= 0;
+        box.setAttribute('aria-label', text.length > 140 ? text.slice(0, 137) + '...' : text);
+      });
     });
   }
 
@@ -926,6 +1143,40 @@
     var a = b.getAttribute('data-action');
     var d = currentView.day;
 
+    if (a === 'step-next' && d) {
+      var sn = +b.getAttribute('data-n');
+      setStep(d, sn, true);
+      var left = d.steps.filter(function (x) { return stepsDone(d).indexOf(x.n) < 0; });
+      var nx = left.filter(function (x) { return x.n > sn; })[0] || left[0];
+      if (nx) {
+        focusEl(view.querySelector('.step[data-step="' + nx.n + '"]'));
+        announce('Step ' + sn + ' done. Next: step ' + nx.n + ', ' + nx.minutes + ' min.');
+      } else {
+        focusEl(document.getElementById('exercise') || document.getElementById('self-check') || document.getElementById('log'));
+        announce('Step ' + sn + ' done. All steps are done.');
+      }
+      return;
+    }
+    if (a === 'session-done' && d) {
+      var dn = +b.getAttribute('data-n');
+      setStep(d, dn, true);
+      announce('Step ' + dn + ' done. ' + progressText(d) + '.');
+      location.hash = '#/day/' + encodeURIComponent(d.id) + '/session/' + (+b.getAttribute('data-k') + 1);
+      return;
+    }
+    if (a === 'quick-mvd' && d) {
+      logDay(d, 'mvd');
+      announce('Minimum viable day logged for today. Your streak is ' + plural(streak(), 'day') + '.');
+      rerender('#quick-mvd-status');
+      return;
+    }
+    if (a === 'onboarded') {
+      S.settings.onboarded = true;
+      save();
+      rerender('#start-session');
+      return;
+    }
+    if (a === 'help') { openHelp(); return; }
     if (a === 'timer-start' && d) startTimer(d, +b.getAttribute('data-n'));
     else if (a === 'timer-pause') pauseTimer();
     else if (a === 'timer-reset') resetTimer();
@@ -940,7 +1191,7 @@
       var key = li.getAttribute('data-card');
       var ok = b.getAttribute('data-ok') === '1';
       var card = grade(key, ok);
-      var msg = (ok ? 'Marked as known. ' : 'Marked to practise. ') + nextReviewText(card);
+      var msg = (ok ? 'Rated Easy. ' : 'Rated Hard. ') + nextReviewText(card);
       if (location.hash.indexOf('#/review') === 0) {
         reviewSession.done++;
         announce(msg);
@@ -958,9 +1209,10 @@
       announce('Minimum viable day logged. Your streak is ' + plural(streak(), 'day') + '.');
       rerender('#log-result');
     } else if (a === 'unlog' && d) {
+      var fromBar = !!b.closest('.day-toolbar');
       unlogDay(d);
       announce('Log for Day ' + d.id + ' removed.');
-      rerender('#log');
+      rerender(fromBar ? '#quick-mvd' : '#log');
     } else if (a === 'remove-log') {
       var date = b.getAttribute('data-date');
       var entry = S.log[date];
@@ -998,21 +1250,13 @@
     var d = currentView.day;
     if (a === 'step' && d) {
       var n = +el.getAttribute('data-n');
-      var list = stepsDone(d).filter(function (x) { return x !== n; });
-      if (el.checked) list.push(n);
-      list.sort(function (x, y) { return x - y; });
-      S.steps[d.id] = list;
-      save();
-      el.closest('.step').classList.toggle('is-done', el.checked);
-      var sum = document.getElementById('steps-summary');
-      sum.textContent = stepsSummary(d);
-      announce('Step ' + n + (el.checked ? ' done. ' : ' not done. ') + sum.textContent);
-      if (el.checked && T && T.key === timerKey(d, n)) resetTimer();
+      setStep(d, n, el.checked);
+      announce('Step ' + n + (el.checked ? ' done. ' : ' not done. ') + progressText(d) + '.');
     } else if (a === 'task' && d) {
-      var ti = +el.getAttribute('data-i');
-      var tl = (Array.isArray(S.tasks[d.id]) ? S.tasks[d.id] : []).filter(function (x) { return x !== ti; });
+      var ti = el.getAttribute('data-i');
+      var tl = (Array.isArray(S.tasks[d.id]) ? S.tasks[d.id] : []).filter(function (x) { return x !== ti && typeof x === 'string'; });
       if (el.checked) tl.push(ti);
-      S.tasks[d.id] = tl.sort(function (x, y) { return x - y; });
+      S.tasks[d.id] = tl.sort();
       save();
       announce(el.checked ? 'Ticked.' : 'Unticked.');
     } else if (a === 'criterion') {
@@ -1093,6 +1337,78 @@
       save();
       announce('Logged ' + (kind === 'full' ? 'a full day' : 'a minimum viable day') + ' for ' + fmtDate(date) + '.');
       rerender('#past-h');
+    }
+  });
+
+  // ---------------------------------------------------------------------------------------
+  // Keyboard shortcuts (single keys; they can be switched off, WCAG 2.1.4)
+
+  var help = document.getElementById('help');
+  var helpReturn = null;
+  var keysOn = document.getElementById('keys-on');
+  function openHelp() {
+    helpReturn = document.activeElement;
+    keysOn.checked = S.settings.keys !== false;
+    if (typeof help.showModal === 'function') help.showModal(); else help.setAttribute('open', '');
+    document.getElementById('help-close').focus();
+  }
+  function closeHelp() { if (help.open) help.close(); }
+  help.addEventListener('close', function () { if (helpReturn && document.body.contains(helpReturn)) helpReturn.focus(); helpReturn = null; });
+  document.getElementById('help-close').addEventListener('click', closeHelp);
+  help.addEventListener('click', function (e) { if (e.target === help) closeHelp(); });
+  keysOn.addEventListener('change', function () {
+    S.settings.keys = keysOn.checked;
+    save();
+    announce(keysOn.checked ? 'Single-key shortcuts on.' : 'Single-key shortcuts off. The Shortcuts button still opens this list.');
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], dialog')) return;
+    if (help.open || tipFor || S.settings.keys === false) return;
+    var k = e.key;
+    if (k === '?') { e.preventDefault(); openHelp(); return; }
+    var d = currentView.day;
+    if (!d) return;
+    var inSession = typeof currentView.session === 'number';
+    var li, n;
+    if ((k === 'j' || k === 'k') && !inSession) {
+      var lis = Array.prototype.slice.call(view.querySelectorAll('.step[data-step]'));
+      var inside = document.activeElement && document.activeElement.closest && document.activeElement.closest('.step[data-step]');
+      var i = lis.indexOf(activeStepLi());
+      var ni = inside ? i + (k === 'j' ? 1 : -1) : i;
+      if (ni < 0 || ni >= lis.length) return;
+      e.preventDefault();
+      focusEl(lis[ni]);
+    } else if (k === 'x') {
+      li = activeStepLi();
+      if (!li) return;
+      e.preventDefault();
+      n = +li.getAttribute('data-step');
+      var on = stepsDone(d).indexOf(n) < 0;
+      setStep(d, n, on);
+      announce('Step ' + n + (on ? ' done. ' : ' not done. ') + progressText(d) + '.');
+    } else if (k === 't') {
+      li = activeStepLi();
+      if (!li) return;
+      e.preventDefault();
+      n = +li.getAttribute('data-step');
+      if (T && T.key === timerKey(d, n) && T.running) pauseTimer(); else startTimer(d, n);
+    } else if (k === 'o') {
+      li = activeStepLi();
+      var link = (li && li.querySelector('[data-open]')) || view.querySelector('[data-open]');
+      e.preventDefault();
+      if (link) link.click(); else announce('Nothing to open for this step.');
+    } else if (k === 's' && !inSession) {
+      var start = document.getElementById('start-session');
+      if (start) { e.preventDefault(); start.click(); }
+    } else if (inSession && (k === 'n' || k === 'p')) {
+      // Move between stages only; ticking a step stays an explicit action (x or the button).
+      var to = currentView.session + (k === 'n' ? 1 : -1);
+      if (to < 0 || to >= currentView.stages.length) return;
+      e.preventDefault();
+      location.hash = sessionHref(d, to);
     }
   });
 

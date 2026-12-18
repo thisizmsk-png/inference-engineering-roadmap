@@ -6,12 +6,18 @@ storage. The Markdown pages in `days/` remain the source of truth and work witho
 
 ## What it does
 
-- **Today**: the day you are on, its steps with minute estimates and a per-step timer, the
-  recall and self-check questions, a notes field, and buttons to log the full day or a
-  minimum viable day.
+- **Today**: the day you are on. A *Today's materials* card at the top opens every link the
+  day uses; each step is a card with its own Open button, checkbox and timer, and the step
+  you are on is highlighted. A progress bar shows steps and minutes done.
+- **Start session**: a guided mode that walks one screen at a time through the materials,
+  recall, each step, the exercise, the self-check and logging the day.
+- **I did the minimum viable day**: one tap logs a bad day so the streak survives.
 - **Streaks and the never-miss-twice rule**: logging anything keeps the streak; after a missed
   day, Today asks for at least the minimum viable day.
-- **Review**: recall and self-check questions come back after about 1, 3, 7 and 21 days.
+- **Flashcards and Review**: recall and self-check questions are cards. Rate each Easy or Hard;
+  Easy pushes it further out (3, 7, 21, then 60 days), Hard brings it back tomorrow.
+- **Keyboard**: press `?` for the shortcuts (`j`/`k` steps, `x` tick, `t` timer, `o` open,
+  `s` session, `n`/`p` stages). They can be switched off in that list.
 - **Course map**: every day as a cell, by phase and week, with status shown by shape and text.
 - **Projects**: acceptance criteria you can tick off.
 - **Glossary**: linked terms open a short definition in place.
