@@ -43,3 +43,27 @@ Measured during authoring with `gpt2.cpp` on a random 12-layer, d = 768, 8,000-t
 model (366 MB): 12.2 ms per token on 1 thread, 4.5 ms on 8 threads with the persistent pool,
 6.5 ms on 8 threads when threads were started per matrix-vector product. An earlier version that
 stored weights `[in, out]` and split outputs across threads did not speed up at all.
+
+## P3 · Inference arithmetic and a quantization study (`p3/`)
+
+| File | Day | What it shows | Status |
+|---|---|---|---|
+| [calc.py](p3/calc.py) | 64–69, 80, 89 | Parameters, KV bytes, decode and prefill lower bounds, critical batch, capacity warnings, MoE experts touched | tested |
+| [quant.py](p3/quant.py) | 71–80 | Format decoding (fp32, fp16, bf16, E4M3, E5M2), int8/int4 at three granularities, int4 packing, outliers with decomposition and smoothing, FP8 simulation, activation-aware scaling | tested (`python3 quant.py`) |
+| [int8_gemv.cpp](p3/int8_gemv.cpp) | 76 | Weight-only INT8 GEMV with per-row scales versus FP32, across thread counts | tested |
+| [online_softmax.py](p3/online_softmax.py) | 85–86 | Online softmax, the merge rule, tiled attention matching naive attention (causal and not) | tested |
+| [ppl.py](p3/ppl.py) | 73, 75, 79–81 | Sliding-window perplexity with fake-quantized weights (int8, int4 grouped, FP8) and KV cache | untested (needs PyTorch and `transformers`) |
+
+Measured during authoring with `int8_gemv` on an 8,192 × 8,192 GEMV (a 12-core laptop):
+
+| Threads | FP32 ms | INT8 ms | INT8 speedup |
+|--:|--:|--:|--:|
+| 1 | 8.24 | 8.63 | 0.96× |
+| 4 | 2.24 | 2.22 | 1.01× |
+| 8 | 2.18 | 1.16 | 1.87× |
+| 12 | 2.26 | 1.04 | 2.17× |
+
+FP32 stops scaling at about 120 GB/s from 4 threads (DRAM-bound); INT8 keeps scaling because it
+moves 4× fewer bytes but is limited per core by its convert-and-multiply work. The llama.cpp
+commands for Day 83 were checked against the help output of llama.cpp build 11960; the sweep
+itself was not run during authoring.
