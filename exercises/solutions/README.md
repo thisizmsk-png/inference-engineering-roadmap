@@ -34,7 +34,7 @@ the standard library only, on an ARM64 laptop, December 2026. Your numbers will 
 | [rope.py](p2/rope.py) | 43 | RoPE's relative-position property | tested |
 | [sampling.py](p2/sampling.py) | 47 | Greedy, temperature, top-k, top-p | tested |
 | [attention.py](p2/attention.py) | 41 | Causal attention versus `scaled_dot_product_attention` | untested (needs PyTorch) |
-| [gpt2.py](p2/gpt2.py) | 46–55 | GPT-2 from tensors, KV cache, left-padded batching, check against `transformers` | untested (needs PyTorch) |
+| [gpt2.py](p2/gpt2.py) | 46–55 | GPT-2 from tensors, KV cache, left-padded batching; `check`, `cache` and `batch` assert logits within 1e-3, argmax and greedy tokens on 3 prompts and exit 1 on any mismatch | untested (needs PyTorch; compiles) |
 | [export_gpt2.py](p2/export_gpt2.py) | 59 | Writes the IEG2 weight format with `[out, in]` linear weights | untested (needs PyTorch) |
 | [make_random_weights.py](p2/make_random_weights.py) | 60 | A random GPT-2-shaped model in IEG2, standard library only | tested |
 | [gpt2.cpp](p2/gpt2.cpp) | 60–62 | C++ GPT-2: `mmap` loader, KV cache, persistent thread pool, self-test against a full recompute | tested on random weights (12 layers, d = 768) |

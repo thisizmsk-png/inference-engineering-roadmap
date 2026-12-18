@@ -75,7 +75,7 @@ bandwidth ceiling reached.
 
 ## Acceptance criteria
 
-- [ ] `python gpt2.py check` (or your equivalent) reports a maximum absolute logit difference below 1e-3 and identical argmax at every position.
+- [ ] `python gpt2.py check` (or your equivalent) checks three prompts: maximum absolute logit difference below 1e-3, identical argmax at every position and identical 20-token greedy output versus the reference library; it exits nonzero if any case fails, and so do `cache` and `batch`.
 - [ ] Cached and uncached greedy generation produce identical tokens for three prompts.
 - [ ] Batched generation of three prompts of different lengths equals one-by-one generation.
 - [ ] `./gpt2 selftest gpt2.bin` passes, and C++ greedy tokens equal PyTorch's for the same prompt.

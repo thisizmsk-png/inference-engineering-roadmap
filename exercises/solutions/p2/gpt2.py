@@ -5,10 +5,11 @@ safetensors and transformers documentation; verifying it is part of Days 48, 51 
 
 Setup:  python3 -m venv .venv && . .venv/bin/activate
         pip install torch numpy safetensors huggingface_hub transformers
-Run:    python gpt2.py check            # compare logits with Hugging Face transformers
-        python gpt2.py cache            # cached and uncached greedy generation must agree
+Run:    python gpt2.py check            # logits, argmax and greedy tokens vs Hugging Face, 3 prompts
+        python gpt2.py cache            # cached and uncached greedy generation must agree, 3 prompts
         python gpt2.py generate "The meaning of life is" 30
         python gpt2.py batch            # left-padded batched generation equals one-by-one
+Every check prints PASS or FAIL per case and the script exits 1 if any case fails.
 """
 import math
 import sys
@@ -98,7 +99,10 @@ class GPT2:
 def generate(model, ids, n, use_cache=True):
     """Greedy decoding of n tokens after the prompt `ids` (a list of ints)."""
     out = list(ids)
-    if not use_cache:  # recompute the whole sequence every step: O(n^2) work
+    # Without a cache, step t re-runs all t positions. Summed over n steps the projection and MLP
+    # work is Theta(n^2) token-passes, and attention (t^2 score entries at step t) is Theta(n^3).
+    # With a cache, step t runs one position: Theta(n) projections and Theta(n^2) attention.
+    if not use_cache:
         x = torch.tensor([out])
         for _ in range(n):
             nxt = model.forward(x)[0, -1].argmax().item()
@@ -141,40 +145,66 @@ def generate_batch(model, prompts, n, pad_id=50256):
     return outs
 
 
+PROMPTS = ["Inference engineering is the craft of", "The quick brown fox",
+           "In 1969, the first person to walk on the moon"]
+LOGIT_TOL = 1e-3  # float32 against float32; a real bug is usually off by 1e-1 or more
+
+
 def main():
     from transformers import GPT2TokenizerFast
 
     tok = GPT2TokenizerFast.from_pretrained(MODEL_ID)
     model = GPT2(load_state_dict())
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
+    failures = []
+
+    def verdict(name, ok, detail=""):
+        print("%-58s %s %s" % (name, "PASS" if ok else "FAIL", detail))
+        if not ok:
+            failures.append(name)
+
     if mode == "check":
         from transformers import GPT2LMHeadModel
 
         hf = GPT2LMHeadModel.from_pretrained(MODEL_ID).eval()
-        ids = tok("Inference engineering is the craft of", return_tensors="pt").input_ids
-        with torch.inference_mode():
-            ref = hf(ids).logits
-        ours = model.forward(ids)
-        diff = (ours - ref).abs().max().item()
-        print("max |ours - hf| = %.2e  (expect < 1e-3 in float32)" % diff)
-        print("same argmax at every position:", bool((ours.argmax(-1) == ref.argmax(-1)).all()))
+        for text in PROMPTS:
+            ids = tok(text, return_tensors="pt").input_ids
+            with torch.inference_mode():
+                ref = hf(ids).logits
+                hf_tokens = hf.generate(ids, max_new_tokens=20, do_sample=False,
+                                        pad_token_id=tok.eos_token_id)[0].tolist()
+            ours = model.forward(ids)
+            diff = (ours - ref).abs().max().item()
+            verdict("logits within %.0e: %r" % (LOGIT_TOL, text[:30]), diff < LOGIT_TOL, "(max diff %.2e)" % diff)
+            verdict("argmax at every position: %r" % text[:30], bool((ours.argmax(-1) == ref.argmax(-1)).all()))
+            verdict("20 greedy tokens match: %r" % text[:30], generate(model, ids[0].tolist(), 20) == hf_tokens)
     elif mode == "cache":
-        ids = tok("The quick brown fox").input_ids
-        t0 = time.perf_counter(); a = generate(model, ids, 40, use_cache=False); t1 = time.perf_counter()
-        b = generate(model, ids, 40, use_cache=True); t2 = time.perf_counter()
-        print("identical tokens:", a == b, "| no cache %.2f s, cache %.2f s" % (t1 - t0, t2 - t1))
+        for text in PROMPTS:
+            ids = tok(text).input_ids
+            t0 = time.perf_counter(); a = generate(model, ids, 40, use_cache=False); t1 = time.perf_counter()
+            b = generate(model, ids, 40, use_cache=True); t2 = time.perf_counter()
+            verdict("cached == uncached, 40 tokens: %r" % text[:30], a == b,
+                    "(no cache %.2f s, cache %.2f s)" % (t1 - t0, t2 - t1))
     elif mode == "generate":
         text, n = sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 30
         print(tok.decode(generate(model, tok(text).input_ids, n)))
     elif mode == "batch":
-        texts = ["Hello", "The capital of France is", "In 1969, the first person to walk on the moon"]
+        texts = ["Hello"] + PROMPTS
         prompts = [tok(t).input_ids for t in texts]
         batched = generate_batch(model, prompts, 15)
         single = [generate(model, p, 15)[len(p):] for p in prompts]
-        print("batched == one-by-one:", batched == single)
-        for t, o in zip(texts, batched):
-            print(repr(t), "->", repr(tok.decode(o)))
+        for t, o, s1 in zip(texts, batched, single):
+            verdict("batched == one-by-one: %r" % t[:30], o == s1, "-> %r" % tok.decode(o))
+    else:
+        print("unknown mode %r" % mode)
+        return 2
+    if failures:
+        print("FAILED: %d case(s)" % len(failures))
+        return 1
+    if mode != "generate":
+        print("ALL PASS")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
