@@ -1083,16 +1083,38 @@
     });
     markScrollable(root);
   }
-  // A code block that scrolls sideways must be reachable by keyboard.
+  // A box that scrolls sideways (code, wide tables) must be reachable by keyboard (WCAG 2.1.1).
+  // Whether it scrolls changes when it is revealed (a step's notes, a self-check answer), when
+  // the window is resized and when the reader zooms, so a ResizeObserver keeps it up to date.
+  var scrollObs = window.ResizeObserver ? new ResizeObserver(function (entries) {
+    entries.forEach(function (en) { syncScrollable(en.target); });
+  }) : null;
+  function syncScrollable(el) {
+    var scrolls = el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1;
+    var ours = el.hasAttribute('data-scroll-focus');
+    if (scrolls && !el.hasAttribute('tabindex')) {
+      el.tabIndex = 0;
+      el.setAttribute('data-scroll-focus', '');
+      if (el.tagName === 'PRE') el.setAttribute('aria-label', 'Code, scrolls sideways');
+      else {
+        var cap = el.querySelector('caption');
+        el.setAttribute('role', 'region');
+        el.setAttribute('aria-label', (cap && cap.textContent.trim() ? cap.textContent.trim() : 'Table') + ', scrolls sideways');
+      }
+    } else if (!scrolls && ours) {
+      el.removeAttribute('tabindex');
+      el.removeAttribute('data-scroll-focus');
+      el.removeAttribute('aria-label');
+      if (el.tagName !== 'PRE') el.removeAttribute('role');
+    }
+  }
   function markScrollable(root) {
-    root.querySelectorAll('pre').forEach(function (pre) {
-      if (pre.hasAttribute('tabindex') || !pre.clientWidth) return;
-      if (pre.scrollWidth > pre.clientWidth + 1) { pre.tabIndex = 0; pre.setAttribute('aria-label', 'Code, scrolls sideways'); }
+    if (scrollObs && root === view) scrollObs.disconnect(); // drop boxes from the previous render
+    root.querySelectorAll('pre, .table-wrap').forEach(function (el) {
+      syncScrollable(el);
+      if (scrollObs) scrollObs.observe(el);
     });
   }
-  view.addEventListener('toggle', function (e) {
-    if (e.target.classList && e.target.classList.contains('step-more') && e.target.open) markScrollable(e.target);
-  }, true);
   function copyCode(btn) {
     var pre = btn.parentNode.querySelector('pre');
     var text = pre ? pre.textContent : '';
