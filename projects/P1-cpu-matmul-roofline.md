@@ -19,11 +19,14 @@ measurement protocol you write here.
 
 - Language: C++17, built with `-O3` and the native architecture flag, plus a `Makefile`.
 - Command line: `./matmul <variant|all> <n> [threads]`, printing CSV rows
-  `variant,n,threads,median_ms,p90_ms,gflops,max_abs_err`.
+  `variant,n,threads,median_ms,p90_ms,gflops,max_abs_err,err_over_tol,ok`. An unknown variant
+  name is an error (nonzero exit), never an empty table.
 - Variants: `naive` (i-j-k), `ikj`, `blocked`, `threads`, `micro` (register-blocked with
   packed B), `micro_threads`; plus a separate `gemv` binary.
-- Every variant is checked against a reference result and fails loudly if the maximum
-  absolute error exceeds a stated tolerance.
+- Every variant is checked against an independent reference computed in `double` (not another
+  float variant) and fails loudly, with a nonzero exit, if any entry is not finite or its error
+  exceeds a stated tolerance. A `selftest` proves the check rejects a corrupted entry, a NaN and
+  an unwritten row.
 - Timing uses warm-up runs, at least five repetitions, and reports the median and p90.
 - A `results/` folder holds raw CSV, a roofline SVG and `REPORT.md`; `PROTOCOL.md` describes
   how every number was produced.
@@ -78,6 +81,7 @@ what you built, the numbers, the fraction of peak each variant reaches and why.
 
 - [ ] `make` builds `matmul` and `gemv` with `-Wall -Wextra` and no warnings.
 - [ ] `./matmul all 512` prints one CSV row per variant and every `max_abs_err` is below the tolerance stated in `PROTOCOL.md`.
+- [ ] `./matmul selftest` passes, `./matmul bogus 64` exits nonzero, and a deliberately broken variant (for example `=` instead of `+=` when storing the micro-kernel accumulators) makes `./matmul all 512` exit nonzero.
 - [ ] `results/` contains raw CSV for n = 256, 512 and 1024 and for 1, 2, 4 … all threads.
 - [ ] `results/roofline.svg` shows every variant against your machine's measured bandwidth and estimated peak.
 - [ ] `REPORT.md` states the best GFLOP/s, its fraction of peak and of BLAS, and explains the largest remaining gap.
