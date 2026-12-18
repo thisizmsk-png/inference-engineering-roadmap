@@ -52,7 +52,7 @@ stored weights `[in, out]` and split outputs across threads did not speed up at 
 | [quant.py](p3/quant.py) | 71–80 | Format decoding (fp32, fp16, bf16, E4M3, E5M2), int8/int4 at three granularities, int4 packing, outliers with decomposition and smoothing, FP8 simulation, activation-aware scaling | tested (`python3 quant.py`) |
 | [int8_gemv.cpp](p3/int8_gemv.cpp) | 76 | Weight-only INT8 GEMV with per-row scales versus FP32, across thread counts | tested |
 | [online_softmax.py](p3/online_softmax.py) | 85–86 | Online softmax, the merge rule, tiled attention matching naive attention (causal and not) | tested |
-| [ppl.py](p3/ppl.py) | 73, 75, 79–81 | Sliding-window perplexity with fake-quantized weights (int8, int4 grouped, FP8) and KV cache | untested (needs PyTorch and `transformers`) |
+| [ppl.py](p3/ppl.py) | 73, 75, 79–81 | Sliding-window perplexity plus masked KL and top-1 vs fp32 with fake-quantized weights (int8, int4 grouped, FP8) and KV cache; tied head excluded by storage identity; `--selftest` fixture for KL and top-1 | untested (needs PyTorch and `transformers`; compiles) |
 
 Measured during authoring with `int8_gemv` on an 8,192 × 8,192 GEMV (a 12-core laptop):
 

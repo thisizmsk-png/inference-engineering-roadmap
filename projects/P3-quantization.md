@@ -24,7 +24,12 @@ numbers instead of folklore.
   quantization at per-tensor, per-channel and per-group granularity, int4 packing, FP8
   simulation, and the outlier and activation-aware scaling experiments.
 - `p3-quant/ppl.py`: sliding-window perplexity, KL divergence and top-1 agreement against the
-  original model, with fake-quantized weights (int8, int4 grouped, FP8) and KV cache.
+  original model, with fake-quantized weights (int8, int4 grouped, FP8) and KV cache. KL and
+  top-1 compare the same positions under both models with ignored positions masked out, and
+  are tested on a small hand-computed fixture. Embeddings are left in full precision; a tied
+  output head (GPT-2) is detected by shared storage, not by module name, and a check confirms
+  the input table did not change. State that tokens in the first window see less context than
+  `max_len - stride`.
 - Your P2 C++ engine with an INT8 weight path (per-row scales) and a GEMV benchmark.
 - `p3-quant/sweep.sh`: llama.cpp quantize, bench, perplexity and KL for one model.
 - `report/p3-quantization.md` with `results/` (tables, frontier chart) and reproduction steps.
@@ -84,6 +89,7 @@ decision guide (Day 84), threats to validity and reproduction steps.
 - [ ] `calc.py` matches hand calculations for Llama-3-8B (8.03 B parameters, 128 KiB KV per token in bf16, about 4.6 ms bf16 decode bound on an H100 at 2048 context, counting the input embedding as a one-row lookup) and warns when weights or the requested KV cache do not fit.
 - [ ] Quantization code passes its round-trip and error-ordering tests, including int4 packing on an odd-length input.
 - [ ] The C++ engine runs with INT8 weights, and `results/` has the FP32 versus INT8 GEMV thread sweep and ms per token.
-- [ ] `results/ppl.md` compares fp32, int8, int4 (group 128), FP8 and KV-quantized variants under identical settings, with KL and top-1 agreement for at least one variant.
+- [ ] `results/ppl.md` compares fp32, int8, int4 (group 128), FP8 and KV-quantized variants under identical settings, with KL and top-1 agreement for every variant, and says whether the tied output head was quantized.
+- [ ] The KL and top-1 code passes a fixture test where the answer is known by hand (identical logits give 0 and 100%; a masked position does not count).
 - [ ] `results/llamacpp-sweep.md` has size, pp512, tg128, perplexity and KL for five formats, with exact commands and the llama.cpp version.
 - [ ] `report/p3-quantization.md` includes the frontier, the decision guide, threats to validity and reproduction steps that someone has followed successfully.
