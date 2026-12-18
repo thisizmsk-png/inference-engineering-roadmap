@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Inference engineering roadmap</title>
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/boot.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="band">
+    <div class="band-inner">
+      <a class="brand" href="#/today">Inference engineering roadmap</a>
+      <a class="timer-chip js-only" id="timer-chip" href="#/today" hidden></a>
+      <nav class="primary-nav js-only" aria-label="Main">
+        <ul>
+          <li><a href="#/today" data-nav="today">Today</a></li>
+          <li><a href="#/map" data-nav="map">Course map</a></li>
+          <li><a href="#/review" data-nav="review">Review <span class="count" id="due-count" hidden></span></a></li>
+          <li><a href="#/projects" data-nav="projects">Projects</a></li>
+          <li><a href="#/glossary" data-nav="glossary">Glossary</a></li>
+          <li><a href="#/progress" data-nav="progress">Progress</a></li>
+        </ul>
+      </nav>
+      <form class="site-search js-only" role="search" id="site-search">
+        <label class="sr-only" for="site-search-q">Search the course</label>
+        <input type="search" id="site-search-q" name="q" placeholder="Search the course" autocomplete="off">
+        <button type="submit">Search</button>
+      </form>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="nojs nojs-only">
+      <h1>The course works without this app</h1>
+      <p>This learner app needs JavaScript for timers, progress and reviews. Every day of the course is also a plain Markdown page that reads well on GitHub or in any editor.</p>
+      <ul>
+        <li><a href="../README.md">Read the course introduction</a></li>
+        <li><a href="../COURSE-MAP.md">Open the course map</a>, then follow the Next link at the bottom of each day.</li>
+        <li><a href="../FORMAT.md">How the day pages are structured</a></li>
+      </ul>
+    </div>
+    <div id="view" class="js-only"></div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Your progress, notes and reviews are stored only in this browser. Nothing is sent anywhere. Use Progress to export a backup.</p>
+  </footer>
+
+  <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="toggletip" class="toggletip" role="dialog" aria-labelledby="toggletip-title" hidden tabindex="-1">
+    <h2 id="toggletip-title"></h2>
+    <div class="prose" id="toggletip-body"></div>
+    <div class="btn-row">
+      <a id="toggletip-more" href="#/glossary">Open in glossary</a>
+      <button type="button" class="btn small" id="toggletip-close">Close</button>
+    </div>
+  </div>
+
+  <script src="data/course.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -244,7 +244,7 @@ function siteData(course, idx, siteDir) {
   const days = course.days.map((d) => {
     const slug = createSlugger();
     ['outcome', 'recall', 'carry-forward', 'steps', 'exercise', 'minimum-viable-day', 'self-check', 'project-milestone', 'sources', 'before-you-start', 'notes'].forEach(slug);
-    const sec = (name) => d.sections[name] ? md(d.sections[name].lines.join('\n'), d.file, { slugger: slug, headingOffset: 1 }) : '';
+    const sec = (name) => d.sections[name] ? md(d.sections[name].lines.join('\n'), d.file, { slugger: slug }) : '';
     const sections = {};
     for (const [name, key] of Object.entries(sectionKeys)) if (d.sections[name]) sections[key] = sec(name);
     const steps = d.steps.map((s) => ({ n: s.n, minutes: s.minutes, html: md(s.md, d.file).replace(/^<p>([\s\S]*?)<\/p>/, '$1') }));
@@ -263,14 +263,19 @@ function siteData(course, idx, siteDir) {
 
   const phases = course.phases.map((p) => {
     const body = stripMarkerContent(p.body).split('\n').filter((l) => !/^#\s/.test(l)).join('\n');
-    return { n: p.n, title: p.title, weeks: p.weeks, path: p.path, intro: md(body, p.file, { headingOffset: 1 }) };
+    return { n: p.n, title: p.title, weeks: p.weeks, path: p.path, intro: md(body, p.file, {}) };
   });
+  // A phase whose README has not been written yet still appears, titled from its number.
+  for (const n of new Set(course.days.map((d) => d.phase).filter(Number.isInteger))) {
+    if (!phases.some((p) => p.n === n)) phases.push({ n, title: n === 0 ? 'Ramp-up' : '', weeks: [], path: null, intro: '' });
+  }
+  phases.sort((a, b) => a.n - b.n);
 
   const projects = course.projects.map((p) => {
     const slug = createSlugger();
     slug('acceptance-criteria');
-    const brief = md(p.pre.join('\n'), p.file, { headingOffset: 1 });
-    const sections = p.sections.map((s) => ({ id: slug(s.title), title: s.title, html: md(s.lines.join('\n'), p.file, { slugger: slug, headingOffset: 1 }) }));
+    const brief = md(p.pre.join('\n'), p.file, {});
+    const sections = p.sections.map((s) => ({ id: slug(s.title), title: s.title, html: md(s.lines.join('\n'), p.file, { slugger: slug }) }));
     return {
       id: p.id, title: p.title, phase: p.phase, weeks: p.weeks, path: p.path, brief, sections,
       criteria: p.criteria.map((c) => md(c.md, p.file).replace(/^<p>([\s\S]*?)<\/p>$/, '$1')),
