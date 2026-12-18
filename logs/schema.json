@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ierm.log.v1",
+  "title": "Inference engineering roadmap: study work log",
+  "description": "Shared by tools/log.mjs and the learner app (site/). One learner = one folder logs/<handle>/ holding profile.json (a Profile) and log.jsonl (one Entry per line, oldest first, UTF-8, LF). The app's 'Download log' writes log.jsonl in exactly this format; 'Import log' reads it. Unknown keys must be preserved by readers and ignored by renderers.",
+  "$defs": {
+    "dayId": {
+      "description": "Course day id as a string: R1..R10 (ramp-up) or 1..180. Same as the 'id' front matter in days/, normalised (no leading zeros).",
+      "type": "string",
+      "pattern": "^(R([1-9]|10)|[1-9][0-9]?|1[0-7][0-9]|180)$"
+    },
+    "date": {
+      "description": "Local calendar date of the study session, YYYY-MM-DD.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "Entry": {
+      "type": "object",
+      "required": ["v", "date", "outcome"],
+      "properties": {
+        "v": { "const": 1, "description": "Schema version." },
+        "date": { "$ref": "#/$defs/date" },
+        "day": {
+          "description": "Course day worked on. Required unless outcome is 'missed'.",
+          "oneOf": [{ "$ref": "#/$defs/dayId" }, { "type": "null" }]
+        },
+        "outcome": {
+          "description": "full = every step done (marks the day complete); mvd = minimum viable day (keeps the streak, day stays open); missed = no study that date (optional, explicit).",
+          "enum": ["full", "mvd", "missed"]
+        },
+        "minutes": { "type": "integer", "minimum": 0, "maximum": 1440, "description": "Minutes actually studied." },
+        "built": { "type": "string", "description": "What I built: a path in my lab repo or a URL. Empty string if nothing." },
+        "blockers": { "type": "string", "description": "Free text; empty string if none." },
+        "confidence": {
+          "description": "Self-rated confidence in the day's material, 1 (lost) to 5 (could teach it).",
+          "oneOf": [{ "type": "integer", "minimum": 1, "maximum": 5 }, { "type": "null" }]
+        },
+        "selfCheck": {
+          "description": "Self-check questions answered correctly from memory, e.g. {\"correct\": 3, \"total\": 4}.",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["correct", "total"],
+              "properties": {
+                "correct": { "type": "integer", "minimum": 0 },
+                "total": { "type": "integer", "minimum": 1, "maximum": 20 }
+              },
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        },
+        "notes": { "type": "string" },
+        "source": { "enum": ["cli", "app", "issue", "manual"], "description": "Which tool wrote the entry." },
+        "loggedAt": { "type": "string", "description": "ISO 8601 timestamp when the entry was written." }
+      }
+    },
+    "Profile": {
+      "type": "object",
+      "required": ["v", "handle", "startDate"],
+      "properties": {
+        "v": { "const": 1 },
+        "handle": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38})$", "description": "GitHub handle, lower case. Also the folder name." },
+        "startDate": { "$ref": "#/$defs/date", "description": "Date of the first course item (R1, or Day 1 when ramp-up is skipped)." },
+        "includeRampUp": { "type": "boolean", "default": true },
+        "studyTime": { "type": "string", "description": "Fixed daily study time, e.g. 06:30." },
+        "studyPlace": { "type": "string", "description": "Fixed study place, e.g. kitchen table." },
+        "cue": { "type": "string", "description": "Implementation intention cue: 'After I ..., I will study.'" },
+        "example": { "type": "boolean", "description": "Sample data; hidden from the buddy view unless asked." },
+        "frozenAt": { "$ref": "#/$defs/date", "description": "Render as of this date instead of today (sample data only)." }
+      }
+    }
+  },
+  "$ref": "#/$defs/Entry"
+}

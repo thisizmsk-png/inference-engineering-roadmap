@@ -1,0 +1,5 @@
+# Per-clone "who am I" file written by tools/log.mjs init
+.me
+# Logs you do not want in git: node tools/log.mjs --dir logs/private
+private/
+*.tmp

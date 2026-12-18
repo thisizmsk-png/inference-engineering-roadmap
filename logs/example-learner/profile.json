@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "handle": "example-learner",
+  "startDate": "2026-11-30",
+  "includeRampUp": true,
+  "studyTime": "06:30",
+  "studyPlace": "kitchen table",
+  "cue": "After I pour my coffee",
+  "example": true,
+  "frozenAt": "2026-12-18"
+}

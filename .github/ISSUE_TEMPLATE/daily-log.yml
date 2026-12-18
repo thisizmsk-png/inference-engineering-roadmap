@@ -1,0 +1,65 @@
+name: Daily study log
+description: Note a study day from your phone. Copy it into the tracker later with node tools/log.mjs (see FORKING.md).
+title: "Log: YYYY-MM-DD, Day "
+labels: [daily-log]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fields match one line of `logs/<handle>/log.jsonl` (format: `logs/schema.json`). In a public fork this issue is public: no secrets or personal details.
+  - type: input
+    id: date
+    attributes:
+      label: Date
+      description: The day you studied, YYYY-MM-DD.
+      placeholder: "2027-01-04"
+    validations:
+      required: true
+  - type: input
+    id: day
+    attributes:
+      label: Course day
+      description: R1 to R10, or 1 to 180. Leave empty for a missed day.
+      placeholder: "R1"
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Outcome
+      options:
+        - full (every step done)
+        - mvd (minimum viable day)
+        - missed
+    validations:
+      required: true
+  - type: input
+    id: minutes
+    attributes:
+      label: Minutes studied
+      placeholder: "90"
+  - type: input
+    id: built
+    attributes:
+      label: What I built
+      description: A path in your lab repository, or a link.
+      placeholder: "ie-lab/p1/timer.c"
+  - type: textarea
+    id: blockers
+    attributes:
+      label: Blockers
+      description: What got in the way, or what did not click. Leave empty if nothing.
+  - type: dropdown
+    id: confidence
+    attributes:
+      label: Confidence
+      options:
+        - "1: lost"
+        - "2: shaky"
+        - "3: okay"
+        - "4: solid"
+        - "5: could teach it"
+  - type: input
+    id: selfcheck
+    attributes:
+      label: Self-check
+      description: Questions answered correctly from memory, as right/total.
+      placeholder: "3/4"

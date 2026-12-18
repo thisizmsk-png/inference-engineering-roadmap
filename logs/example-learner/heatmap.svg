@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="464" height="161" viewBox="0 0 464 161" role="img" aria-labelledby="t d">
+<title id="t">Study calendar</title><desc id="d">Study calendar for example-learner: 14 full days, 3 minimum viable days, 2 missed days.</desc>
+<rect width="100%" height="100%" rx="6" fill="#ffffff"/>
+<g font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" fill="#57606a">
+<text x="34" y="14">Nov</text>
+<rect x="34" y="22" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-11-30: full day</title></rect>
+<rect x="34" y="37" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-01: full day</title></rect>
+<rect x="34" y="52" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-02: full day</title></rect>
+<rect x="34" y="67" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-03: full day</title></rect>
+<rect x="34" y="82" width="12" height="12" rx="2" fill="#8fd19e" stroke="#d0d7de" stroke-width="1"><title>2026-12-04: minimum viable day</title></rect>
+<rect x="34" y="97" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-05: full day</title></rect>
+<rect x="34" y="112" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-06: full day</title></rect>
+<text x="49" y="14">Dec</text>
+<rect x="49" y="22" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-07: full day</title></rect>
+<rect x="49" y="37" width="12" height="12" rx="2" fill="#f2c4c4" stroke="#d0d7de" stroke-width="1"><title>2026-12-08: missed</title></rect>
+<rect x="49" y="52" width="12" height="12" rx="2" fill="#8fd19e" stroke="#d0d7de" stroke-width="1"><title>2026-12-09: minimum viable day</title></rect>
+<rect x="49" y="67" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-10: full day</title></rect>
+<rect x="49" y="82" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-11: full day</title></rect>
+<rect x="49" y="97" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-12: full day</title></rect>
+<rect x="49" y="112" width="12" height="12" rx="2" fill="#f2c4c4" stroke="#d0d7de" stroke-width="1"><title>2026-12-13: missed</title></rect>
+<rect x="64" y="22" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-14: full day</title></rect>
+<rect x="64" y="37" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-15: full day</title></rect>
+<rect x="64" y="52" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de" stroke-width="1"><title>2026-12-16: full day</title></rect>
+<rect x="64" y="67" width="12" height="12" rx="2" fill="#8fd19e" stroke="#d0d7de" stroke-width="1"><title>2026-12-17: minimum viable day</title></rect>
+<rect x="64" y="82" width="12" height="12" rx="2" fill="#1a7f37" stroke="#1f2328" stroke-width="2"><title>2026-12-18: full day (today)</title></rect>
+<rect x="64" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-19: upcoming</title></rect>
+<rect x="64" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-20: upcoming</title></rect>
+<rect x="79" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-21: upcoming</title></rect>
+<rect x="79" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-22: upcoming</title></rect>
+<rect x="79" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-23: upcoming</title></rect>
+<rect x="79" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-24: upcoming</title></rect>
+<rect x="79" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-25: upcoming</title></rect>
+<rect x="79" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-26: upcoming</title></rect>
+<rect x="79" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-27: upcoming</title></rect>
+<rect x="94" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-28: upcoming</title></rect>
+<rect x="94" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-29: upcoming</title></rect>
+<rect x="94" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-30: upcoming</title></rect>
+<rect x="94" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2026-12-31: upcoming</title></rect>
+<rect x="94" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-01: upcoming</title></rect>
+<rect x="94" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-02: upcoming</title></rect>
+<rect x="94" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-03: upcoming</title></rect>
+<text x="109" y="14">Jan</text>
+<rect x="109" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-04: upcoming</title></rect>
+<rect x="109" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-05: upcoming</title></rect>
+<rect x="109" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-06: upcoming</title></rect>
+<rect x="109" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-07: upcoming</title></rect>
+<rect x="109" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-08: upcoming</title></rect>
+<rect x="109" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-09: upcoming</title></rect>
+<rect x="109" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-10: upcoming</title></rect>
+<rect x="124" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-11: upcoming</title></rect>
+<rect x="124" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-12: upcoming</title></rect>
+<rect x="124" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-13: upcoming</title></rect>
+<rect x="124" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-14: upcoming</title></rect>
+<rect x="124" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-15: upcoming</title></rect>
+<rect x="124" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-16: upcoming</title></rect>
+<rect x="124" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-17: upcoming</title></rect>
+<rect x="139" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-18: upcoming</title></rect>
+<rect x="139" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-19: upcoming</title></rect>
+<rect x="139" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-20: upcoming</title></rect>
+<rect x="139" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-21: upcoming</title></rect>
+<rect x="139" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-22: upcoming</title></rect>
+<rect x="139" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-23: upcoming</title></rect>
+<rect x="139" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-24: upcoming</title></rect>
+<rect x="154" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-25: upcoming</title></rect>
+<rect x="154" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-26: upcoming</title></rect>
+<rect x="154" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-27: upcoming</title></rect>
+<rect x="154" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-28: upcoming</title></rect>
+<rect x="154" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-29: upcoming</title></rect>
+<rect x="154" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-30: upcoming</title></rect>
+<rect x="154" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-01-31: upcoming</title></rect>
+<text x="169" y="14">Feb</text>
+<rect x="169" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-01: upcoming</title></rect>
+<rect x="169" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-02: upcoming</title></rect>
+<rect x="169" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-03: upcoming</title></rect>
+<rect x="169" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-04: upcoming</title></rect>
+<rect x="169" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-05: upcoming</title></rect>
+<rect x="169" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-06: upcoming</title></rect>
+<rect x="169" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-07: upcoming</title></rect>
+<rect x="184" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-08: upcoming</title></rect>
+<rect x="184" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-09: upcoming</title></rect>
+<rect x="184" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-10: upcoming</title></rect>
+<rect x="184" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-11: upcoming</title></rect>
+<rect x="184" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-12: upcoming</title></rect>
+<rect x="184" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-13: upcoming</title></rect>
+<rect x="184" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-14: upcoming</title></rect>
+<rect x="199" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-15: upcoming</title></rect>
+<rect x="199" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-16: upcoming</title></rect>
+<rect x="199" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-17: upcoming</title></rect>
+<rect x="199" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-18: upcoming</title></rect>
+<rect x="199" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-19: upcoming</title></rect>
+<rect x="199" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-20: upcoming</title></rect>
+<rect x="199" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-21: upcoming</title></rect>
+<rect x="214" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-22: upcoming</title></rect>
+<rect x="214" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-23: upcoming</title></rect>
+<rect x="214" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-24: upcoming</title></rect>
+<rect x="214" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-25: upcoming</title></rect>
+<rect x="214" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-26: upcoming</title></rect>
+<rect x="214" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-27: upcoming</title></rect>
+<rect x="214" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-02-28: upcoming</title></rect>
+<text x="229" y="14">Mar</text>
+<rect x="229" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-01: upcoming</title></rect>
+<rect x="229" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-02: upcoming</title></rect>
+<rect x="229" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-03: upcoming</title></rect>
+<rect x="229" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-04: upcoming</title></rect>
+<rect x="229" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-05: upcoming</title></rect>
+<rect x="229" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-06: upcoming</title></rect>
+<rect x="229" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-07: upcoming</title></rect>
+<rect x="244" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-08: upcoming</title></rect>
+<rect x="244" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-09: upcoming</title></rect>
+<rect x="244" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-10: upcoming</title></rect>
+<rect x="244" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-11: upcoming</title></rect>
+<rect x="244" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-12: upcoming</title></rect>
+<rect x="244" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-13: upcoming</title></rect>
+<rect x="244" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-14: upcoming</title></rect>
+<rect x="259" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-15: upcoming</title></rect>
+<rect x="259" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-16: upcoming</title></rect>
+<rect x="259" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-17: upcoming</title></rect>
+<rect x="259" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-18: upcoming</title></rect>
+<rect x="259" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-19: upcoming</title></rect>
+<rect x="259" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-20: upcoming</title></rect>
+<rect x="259" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-21: upcoming</title></rect>
+<rect x="274" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-22: upcoming</title></rect>
+<rect x="274" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-23: upcoming</title></rect>
+<rect x="274" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-24: upcoming</title></rect>
+<rect x="274" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-25: upcoming</title></rect>
+<rect x="274" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-26: upcoming</title></rect>
+<rect x="274" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-27: upcoming</title></rect>
+<rect x="274" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-28: upcoming</title></rect>
+<rect x="289" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-29: upcoming</title></rect>
+<rect x="289" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-30: upcoming</title></rect>
+<rect x="289" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-03-31: upcoming</title></rect>
+<rect x="289" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-01: upcoming</title></rect>
+<rect x="289" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-02: upcoming</title></rect>
+<rect x="289" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-03: upcoming</title></rect>
+<rect x="289" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-04: upcoming</title></rect>
+<text x="304" y="14">Apr</text>
+<rect x="304" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-05: upcoming</title></rect>
+<rect x="304" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-06: upcoming</title></rect>
+<rect x="304" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-07: upcoming</title></rect>
+<rect x="304" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-08: upcoming</title></rect>
+<rect x="304" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-09: upcoming</title></rect>
+<rect x="304" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-10: upcoming</title></rect>
+<rect x="304" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-11: upcoming</title></rect>
+<rect x="319" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-12: upcoming</title></rect>
+<rect x="319" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-13: upcoming</title></rect>
+<rect x="319" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-14: upcoming</title></rect>
+<rect x="319" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-15: upcoming</title></rect>
+<rect x="319" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-16: upcoming</title></rect>
+<rect x="319" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-17: upcoming</title></rect>
+<rect x="319" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-18: upcoming</title></rect>
+<rect x="334" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-19: upcoming</title></rect>
+<rect x="334" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-20: upcoming</title></rect>
+<rect x="334" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-21: upcoming</title></rect>
+<rect x="334" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-22: upcoming</title></rect>
+<rect x="334" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-23: upcoming</title></rect>
+<rect x="334" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-24: upcoming</title></rect>
+<rect x="334" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-25: upcoming</title></rect>
+<rect x="349" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-26: upcoming</title></rect>
+<rect x="349" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-27: upcoming</title></rect>
+<rect x="349" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-28: upcoming</title></rect>
+<rect x="349" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-29: upcoming</title></rect>
+<rect x="349" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-04-30: upcoming</title></rect>
+<rect x="349" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-01: upcoming</title></rect>
+<rect x="349" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-02: upcoming</title></rect>
+<text x="364" y="14">May</text>
+<rect x="364" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-03: upcoming</title></rect>
+<rect x="364" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-04: upcoming</title></rect>
+<rect x="364" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-05: upcoming</title></rect>
+<rect x="364" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-06: upcoming</title></rect>
+<rect x="364" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-07: upcoming</title></rect>
+<rect x="364" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-08: upcoming</title></rect>
+<rect x="364" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-09: upcoming</title></rect>
+<rect x="379" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-10: upcoming</title></rect>
+<rect x="379" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-11: upcoming</title></rect>
+<rect x="379" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-12: upcoming</title></rect>
+<rect x="379" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-13: upcoming</title></rect>
+<rect x="379" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-14: upcoming</title></rect>
+<rect x="379" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-15: upcoming</title></rect>
+<rect x="379" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-16: upcoming</title></rect>
+<rect x="394" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-17: upcoming</title></rect>
+<rect x="394" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-18: upcoming</title></rect>
+<rect x="394" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-19: upcoming</title></rect>
+<rect x="394" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-20: upcoming</title></rect>
+<rect x="394" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-21: upcoming</title></rect>
+<rect x="394" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-22: upcoming</title></rect>
+<rect x="394" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-23: upcoming</title></rect>
+<rect x="409" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-24: upcoming</title></rect>
+<rect x="409" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-25: upcoming</title></rect>
+<rect x="409" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-26: upcoming</title></rect>
+<rect x="409" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-27: upcoming</title></rect>
+<rect x="409" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-28: upcoming</title></rect>
+<rect x="409" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-29: upcoming</title></rect>
+<rect x="409" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-30: upcoming</title></rect>
+<rect x="424" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-05-31: upcoming</title></rect>
+<rect x="424" y="37" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-06-01: upcoming</title></rect>
+<rect x="424" y="52" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-06-02: upcoming</title></rect>
+<rect x="424" y="67" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-06-03: upcoming</title></rect>
+<rect x="424" y="82" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-06-04: upcoming</title></rect>
+<rect x="424" y="97" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-06-05: upcoming</title></rect>
+<rect x="424" y="112" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-06-06: upcoming</title></rect>
+<text x="439" y="14">Jun</text>
+<rect x="439" y="22" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de" stroke-width="1"><title>2027-06-07: upcoming</title></rect>
+<text x="0" y="32">Mon</text>
+<text x="0" y="62">Wed</text>
+<text x="0" y="92">Fri</text>
+<text x="0" y="122">Sun</text>
+<rect x="34" y="141" width="12" height="12" rx="2" fill="#1a7f37" stroke="#d0d7de"/><text x="50" y="151">Full day</text>
+<rect x="105.6" y="141" width="12" height="12" rx="2" fill="#8fd19e" stroke="#d0d7de"/><text x="121.6" y="151">Minimum viable</text>
+<rect x="214.39999999999998" y="141" width="12" height="12" rx="2" fill="#f2c4c4" stroke="#d0d7de"/><text x="230.39999999999998" y="151">Missed</text>
+<rect x="273.59999999999997" y="141" width="12" height="12" rx="2" fill="#ffffff" stroke="#d0d7de"/><text x="289.59999999999997" y="151">Upcoming</text>
+</g>
+</svg>
