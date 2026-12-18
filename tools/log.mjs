@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(HERE, '..');
@@ -553,14 +554,44 @@ function writeAtomic(file, text) {
   fs.writeFileSync(tmp, text);
   fs.renameSync(tmp, file);
 }
+// Privacy: by default the study habit (time, place, cue) and free text (blockers, notes)
+// stay in logs/<handle>/private.local.json, which logs/.gitignore keeps out of git.
+// profile.share.habit / profile.share.text opt in to writing them to committed files.
+export const PRIVATE_FILE = 'private.local.json';
+const HABIT_KEYS = ['studyTime', 'studyPlace', 'cue'];
+const TEXT_KEYS = ['blockers', 'notes'];
+export const shareOf = (profile) => ({ habit: profile?.share?.habit === true, text: profile?.share?.text === true });
+function readPrivate(dir) {
+  const f = path.join(dir, PRIVATE_FILE);
+  try { const p = JSON.parse(fs.readFileSync(f, 'utf8')); return { habit: p.habit || {}, text: p.text || {} }; } catch { return { habit: {}, text: {} }; }
+}
+const writePrivate = (dir, priv) => writeAtomic(path.join(dir, PRIVATE_FILE), JSON.stringify(priv, null, 2) + '\n');
+const textKey = (e) => `${e.loggedAt || ''}|${e.date}|${e.day ?? ''}|${e.outcome}`;
+
+/** Returns the learner with private details merged in (for the terminal), plus a public view
+ *  (what committed files may show). */
 export function readLearner(logsDir, handle) {
   const dir = path.join(logsDir, handle);
   const pf = path.join(dir, 'profile.json');
   if (!fs.existsSync(pf)) return null;
-  const profile = JSON.parse(fs.readFileSync(pf, 'utf8'));
+  const stored = JSON.parse(fs.readFileSync(pf, 'utf8'));
   const lf = path.join(dir, 'log.jsonl');
-  const { entries, errors } = fs.existsSync(lf) ? parseLog(fs.readFileSync(lf, 'utf8')) : { entries: [], errors: [] };
-  return { dir, profile, entries, errors };
+  const { entries: raw, errors } = fs.existsSync(lf) ? parseLog(fs.readFileSync(lf, 'utf8')) : { entries: [], errors: [] };
+  const share = shareOf(stored);
+  const priv = readPrivate(dir);
+  const profile = { ...stored };
+  for (const k of HABIT_KEYS) if (!profile[k] && priv.habit[k]) profile[k] = priv.habit[k];
+  const entries = raw.map((e) => {
+    const t = priv.text[textKey(e)];
+    if (!t) return e;
+    const m = { ...e };
+    for (const k of TEXT_KEYS) if (!m[k] && t[k]) m[k] = t[k];
+    return m;
+  });
+  const publicProfile = { ...stored };
+  if (!share.habit) for (const k of HABIT_KEYS) delete publicProfile[k];
+  const publicEntries = share.text ? raw : raw.map((e) => { const m = { ...e }; if (m.blockers) m.blockers = ''; delete m.notes; return m; });
+  return { dir, profile, entries, publicProfile, publicEntries, share, errors };
 }
 export function listHandles(logsDir) {
   if (!fs.existsSync(logsDir)) return [];
@@ -568,29 +599,48 @@ export function listHandles(logsDir) {
     .filter((d) => d.isDirectory() && HANDLE_RE.test(d.name) && fs.existsSync(path.join(logsDir, d.name, 'profile.json')))
     .map((d) => d.name).sort();
 }
-export function appendEntry(logsDir, handle, entry) {
-  const f = path.join(logsDir, handle, 'log.jsonl');
-  fs.mkdirSync(path.dirname(f), { recursive: true });
+/** Appends one session. Several sessions on one date (a catch-up) are separate lines.
+ *  Unless the learner shares text, blockers and notes go to the private file instead. */
+export function appendEntry(logsDir, handle, entry, share = { text: false }) {
+  const dir = path.join(logsDir, handle);
+  const f = path.join(dir, 'log.jsonl');
+  fs.mkdirSync(dir, { recursive: true });
+  let line = entry;
+  if (!share.text && TEXT_KEYS.some((k) => entry[k])) {
+    line = { ...entry, loggedAt: entry.loggedAt || new Date().toISOString() };
+    const priv = readPrivate(dir);
+    priv.text[textKey(line)] = Object.fromEntries(TEXT_KEYS.filter((k) => line[k]).map((k) => [k, line[k]]));
+    writePrivate(dir, priv);
+    line = { ...line, blockers: '' };
+    delete line.notes;
+  }
   let prefix = '';
   if (fs.existsSync(f)) { const t = fs.readFileSync(f, 'utf8'); if (t && !t.endsWith('\n')) prefix = '\n'; }
-  fs.appendFileSync(f, prefix + serializeEntry(entry) + '\n');
+  fs.appendFileSync(f, prefix + serializeEntry(line) + '\n');
+  return line;
 }
 export function regen(root, logsDir, handle, todayOverride) {
   const L = readLearner(logsDir, handle);
   if (!L) throw new Error(`no learner "${handle}" in ${logsDir}`);
   const course = loadCourse(root);
   const today = todayOverride || L.profile.frozenAt || localToday();
-  const s = computeStats(course, L.profile, L.entries, today);
-  writeAtomic(path.join(L.dir, 'PROGRESS.md'), renderProgress(s, L.dir, root));
-  writeAtomic(path.join(L.dir, 'heatmap.svg'), heatmapSVG(s.heat, handle));
-  return { stats: s, errors: L.errors };
+  // Committed files only ever see the public view.
+  const pub = computeStats(course, L.publicProfile, L.publicEntries, today);
+  writeAtomic(path.join(L.dir, 'PROGRESS.md'), renderProgress(pub, L.dir, root));
+  writeAtomic(path.join(L.dir, 'heatmap.svg'), heatmapSVG(pub.heat, handle));
+  return { stats: computeStats(course, L.profile, L.entries, today), errors: L.errors };
+}
+
+/** Commits the upstream branch has that HEAD lacks (0 when not a git repo or no upstream). */
+export function gitBehind(cwd, run = (args) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString()) {
+  try { return parseInt(run(['rev-list', '--count', 'HEAD..@{upstream}']).trim(), 10) || 0; } catch { return 0; }
 }
 export function buddies(root, logsDir, { includeExamples = false, today } = {}) {
   const course = loadCourse(root);
   const all = listHandles(logsDir).map((h) => readLearner(logsDir, h));
   const real = all.filter((l) => !l.profile.example);
   const chosen = includeExamples || !real.length ? all : real;
-  const stats = chosen.map((l) => computeStats(course, l.profile, l.entries, today || l.profile.frozenAt || localToday()));
+  const stats = chosen.map((l) => computeStats(course, l.publicProfile, l.publicEntries, today || l.profile.frozenAt || localToday()));
   const out = path.join(logsDir, 'README.md');
   writeAtomic(out, renderBuddies(stats, logsDir, root));
   return { file: out, stats };
@@ -617,9 +667,13 @@ Entry flags (any of them, or --yes, skips the questions):
 Learner flags:
   --handle NAME   (or IERM_HANDLE, or the logs/.me file written by init)
   --start YYYY-MM-DD  --no-rampup  --time HH:MM  --place TEXT  --cue TEXT
+  --share-habit   commit your study time/place/cue (default: kept in private.local.json)
+  --share-text    commit blockers and notes (default: kept in private.local.json)
+  --no-share      turn both back off (applies to entries logged from now on)
 Where:
   --dir PATH      logs folder (default logs/; use logs/private to keep logs out of git)
   --today DATE    pretend today is DATE        --examples   include sample learners in buddies
+  --force         buddies: write even when your branch is behind its remote
 `;
 
 export function parseArgs(argv) {
@@ -628,7 +682,7 @@ export function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) { args._.push(a); continue; }
     const [k, inline] = a.slice(2).split(/=(.*)/s);
-    if (['yes', 'all', 'examples', 'no-rampup', 'help'].includes(k)) args[k] = true;
+    if (['yes', 'all', 'examples', 'no-rampup', 'help', 'share-habit', 'share-text', 'no-share', 'force'].includes(k)) args[k] = true;
     else args[k] = inline !== undefined ? inline : argv[++i];
   }
   return args;
@@ -683,7 +737,22 @@ function resolveHandle(args, logsDir) {
   return real.length === 1 ? real[0] : '';
 }
 
-async function initLearner(args, logsDir, today, ask) {
+export function publicWarning(root, logsDir) {
+  const rel = path.relative(root, logsDir).split(path.sep).join('/');
+  if (rel.startsWith('..') || path.isAbsolute(rel) || rel === 'logs/private' || rel.startsWith('logs/private/')) {
+    return `Your log is kept in ${logsDir}, outside git. Nothing is published.`;
+  }
+  return [
+    'Before you start: if your fork is public, everything you commit under logs/<handle>/ is public,',
+    'including the dates you studied, minutes and confidence ratings, and it stays in git history.',
+    'By default your study time, place and cue, and your blockers and notes, stay in a',
+    `git-ignored file (${PRIVATE_FILE}). To keep the whole log off GitHub, stop now and run`,
+    'node tools/log.mjs init --dir logs/private (see FORKING.md, "Privacy first").',
+  ].join('\n');
+}
+
+async function initLearner(args, logsDir, today, ask, root = DEFAULT_ROOT) {
+  console.log(publicWarning(root, logsDir));
   let handle = (args.handle || process.env.IERM_HANDLE || '').toLowerCase();
   if (!handle && ask) handle = (await ask('Your GitHub handle (used as your folder name)')).toLowerCase();
   if (!HANDLE_RE.test(handle)) fail(`handle must be a GitHub-style name (letters, digits, hyphens), got "${handle}". Pass --handle.`);
@@ -693,6 +762,9 @@ async function initLearner(args, logsDir, today, ask) {
   let time = args.time ?? existing?.profile.studyTime ?? '';
   let place = args.place ?? existing?.profile.studyPlace ?? '';
   let cue = args.cue ?? existing?.profile.cue ?? '';
+  const prev = existing ? existing.share : { habit: false, text: false };
+  let shareHabit = args['share-habit'] ? true : args['no-share'] ? false : prev.habit;
+  let shareText = args['share-text'] ? true : args['no-share'] ? false : prev.text;
   if (ask) {
     console.log('\nThe ramp-up asks you to fix one time and one place for study. Write them down here.');
     start = await ask('Start date (your first course day)', start);
@@ -700,10 +772,21 @@ async function initLearner(args, logsDir, today, ask) {
     time = await ask('Fixed study time, e.g. 06:30', time);
     place = await ask('Fixed study place, e.g. kitchen table', place);
     cue = await ask('Cue: "After I ..., I study." (e.g. "After I pour my coffee")', cue);
+    shareHabit = /^y/i.test(await ask('Show your study time, place and cue in your committed PROGRESS.md? (y/n)', shareHabit ? 'y' : 'n'));
+    shareText = /^y/i.test(await ask('Commit your blockers and notes so study buddies can see them? (y/n)', shareText ? 'y' : 'n'));
   }
   if (!isDate(start)) fail(`start date must be YYYY-MM-DD, got "${start}"`);
-  const profile = { ...(existing?.profile || {}), v: 1, handle, startDate: start, includeRampUp: rampUp, studyTime: time, studyPlace: place, cue };
-  writeAtomic(path.join(logsDir, handle, 'profile.json'), JSON.stringify(profile, null, 2) + '\n');
+  const dir = path.join(logsDir, handle);
+  const base = { ...(existing ? JSON.parse(fs.readFileSync(path.join(dir, 'profile.json'), 'utf8')) : {}) };
+  for (const k of HABIT_KEYS) delete base[k];
+  const profile = { ...base, v: 1, handle, startDate: start, includeRampUp: rampUp, share: { habit: shareHabit, text: shareText } };
+  const habit = { studyTime: time, studyPlace: place, cue };
+  if (shareHabit) Object.assign(profile, habit);
+  fs.mkdirSync(dir, { recursive: true });
+  const priv = readPrivate(dir);
+  priv.habit = shareHabit ? {} : habit;
+  writePrivate(dir, priv);
+  writeAtomic(path.join(dir, 'profile.json'), JSON.stringify(profile, null, 2) + '\n');
   if (!fs.existsSync(path.join(logsDir, handle, 'log.jsonl'))) fs.writeFileSync(path.join(logsDir, handle, 'log.jsonl'), '');
   fs.writeFileSync(path.join(logsDir, '.me'), handle + '\n');
   console.log(`Set up ${path.join(logsDir, handle)}/ (this clone now logs as "${handle}").`);
@@ -732,6 +815,8 @@ export async function main(argv = process.argv.slice(2)) {
   const interactive = process.stdin.isTTY && process.stdout.isTTY && !args.yes;
 
   if (cmd === 'buddies') {
+    const behind = fs.existsSync(logsDir) ? gitBehind(logsDir) : 0;
+    if (behind && !args.force) fail(`your branch is ${plural(behind, 'commit')} behind its remote. Run git pull --rebase first, so the buddy page includes everyone's latest log (or pass --force).`);
     const r = buddies(root, logsDir, { includeExamples: !!args.examples, today: args.today || process.env.IERM_TODAY });
     console.log(`Wrote ${path.relative(process.cwd(), r.file)} (${plural(r.stats.length, 'learner')}).`);
     return 0;
@@ -742,7 +827,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
   if (cmd === 'init') {
     const ask = await makeAsker(interactive);
-    try { const h = await initLearner(args, logsDir, today, ask); regen(root, logsDir, h, today); } finally { ask?.close(); }
+    try { const h = await initLearner(args, logsDir, today, ask, root); regen(root, logsDir, h, today); } finally { ask?.close(); }
     return 0;
   }
 
@@ -768,6 +853,12 @@ export async function main(argv = process.argv.slice(2)) {
       if (!/^y/i.test(a)) { console.log('Kept.'); return 0; }
     } else if (!args.yes) fail('pass --yes to remove the last entry without a prompt.');
     writeAtomic(f, lines.slice(0, -1).join('\n') + (lines.length > 1 ? '\n' : ''));
+    try {
+      const dir = path.join(logsDir, handle);
+      const priv = readPrivate(dir);
+      const k = textKey(JSON.parse(last));
+      if (priv.text[k]) { delete priv.text[k]; writePrivate(dir, priv); }
+    } catch { /* last line was not valid JSON; nothing private to remove */ }
     regen(root, logsDir, handle, today);
     console.log('Removed. PROGRESS.md rebuilt.');
     return 0;
@@ -781,7 +872,7 @@ export async function main(argv = process.argv.slice(2)) {
     const key = (e) => `${e.date}|${e.day}|${e.outcome}`;
     const have = new Set(L.entries.map(key));
     const fresh = entries.filter((e) => !have.has(key(e)) && have.add(key(e)));
-    fresh.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach((e) => appendEntry(logsDir, handle, { ...e, source: e.source || 'app' }));
+    fresh.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach((e) => appendEntry(logsDir, handle, { ...e, source: e.source || 'app' }, L.share));
     regen(root, logsDir, handle, today);
     console.log(`Imported ${plural(fresh.length, 'new entry', 'new entries')} (${entries.length - fresh.length} already present).`);
     return 0;
@@ -796,7 +887,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (!handle || !readLearner(logsDir, handle)) {
       if (!ask && !args.handle) fail('no learner set up yet. Run `node tools/log.mjs init --handle NAME --start YYYY-MM-DD` first.');
       if (ask) console.log('First run: let us set up your log.');
-      handle = await initLearner(args, logsDir, today, ask);
+      handle = await initLearner(args, logsDir, today, ask, root);
     }
     const L = readLearner(logsDir, handle);
     L.errors.forEach((e) => console.warn(`warning: log.jsonl ${e} (line skipped)`));
@@ -824,7 +915,7 @@ export async function main(argv = process.argv.slice(2)) {
       }
     }
     const entry = buildEntry(input, ctx);
-    appendEntry(logsDir, handle, entry);
+    appendEntry(logsDir, handle, entry, L.share);
     const { stats } = regen(root, logsDir, handle, today);
     console.log(`\nLogged ${entry.outcome === 'missed' ? 'a missed day' : `Day ${entry.day} (${OUTCOME_TEXT[entry.outcome].toLowerCase()})`} for ${entry.date}. Streak: ${plural(stats.streak.current, 'day')}.`);
     if (stats.next) console.log(`Next: ${dayLabel(stats.next)}`);

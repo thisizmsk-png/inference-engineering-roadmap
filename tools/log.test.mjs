@@ -7,7 +7,7 @@ import path from 'node:path';
 import {
   addDays, daysBetween, weekdayMon0, isDate, normId, isDayId, streaks, neverMissTwice, nextDay,
   heatmapCells, unicodeGrid, heatmapSVG, parseLog, validateEntry, buildEntry, loadCourse,
-  courseItems, computeStats, renderProgress, bar, main, DEFAULT_ROOT, listHandles,
+  courseItems, computeStats, renderProgress, bar, main, DEFAULT_ROOT, listHandles, readLearner, gitBehind,
 } from './log.mjs';
 
 const E = (date, outcome = 'full', day = '1', extra = {}) => ({ v: 1, date, day: outcome === 'missed' ? null : day, outcome, minutes: 90, ...extra });
@@ -184,7 +184,7 @@ test('CLI round trip: init, add, status, undo, import, buddies', async () => {
     lines = fs.readFileSync(path.join(dir, 'example-a', 'log.jsonl'), 'utf8').trim().split('\n');
     assert.equal(lines.length, 2, 'duplicate skipped, new entry added');
     await run('init', '--handle', 'example-b', '--start', '2026-12-15', '--no-rampup');
-    await run('buddies');
+    await run('buddies', '--force');
     const readme = fs.readFileSync(path.join(dir, 'README.md'), 'utf8');
     assert.match(readme, /\[example-a\]\(example-a\/PROGRESS\.md\)/);
     assert.match(readme, /\*\*example-b\*\*: last studied never/);
@@ -192,4 +192,156 @@ test('CLI round trip: init, add, status, undo, import, buddies', async () => {
     assert.ok(fs.existsSync(path.join(dir, 'example-a', 'heatmap.svg')));
     await assert.rejects(run('--handle', 'example-a', '--confidence', '9'), /1..5/);
   } finally { console.log = quiet; fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---- red-team round 1 ----------------------------------------------------------------
+
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ierm-log-'));
+async function quietly(fn) {
+  const log = console.log; console.log = () => {};
+  try { return await fn(); } finally { console.log = log; }
+}
+const lines = (dir, h) => fs.readFileSync(path.join(dir, h, 'log.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+
+test('same-date catch-up: two lessons on one date stay two sessions', async () => {
+  const c = loadCourse(DEFAULT_ROOT);
+  const profile = { v: 1, handle: 'example-a', startDate: '2026-12-17' };
+  const entries = [E('2026-12-17', 'full', 'R1'), E('2026-12-18', 'full', 'R2'), E('2026-12-18', 'full', 'R3')];
+  const s = computeStats(c, profile, entries, '2026-12-18');
+  assert.equal(s.doneCount, 3);
+  assert.equal(s.next.id, 'R4');
+  assert.equal(s.streak.current, 2, 'a date counts once for the streak');
+  assert.equal(s.week.studied, 2);
+  assert.equal(s.loggedMin, 270, 'minutes of both sessions count');
+
+  const dir = tmp();
+  const run = (...a) => quietly(() => main(['--dir', dir, '--today', '2026-12-18', '--yes', '--handle', 'example-a', ...a]));
+  try {
+    await run('init', '--start', '2026-12-18');
+    await run('--day', 'R1', '--confidence', '4');
+    await run('--day', 'R2');
+    assert.deepEqual(lines(dir, 'example-a').map((e) => [e.date, e.day]), [['2026-12-18', 'R1'], ['2026-12-18', 'R2']]);
+    // An export that collapsed the catch-up (the old app bug) must not lose R2 on import.
+    const collapsed = path.join(dir, 'collapsed.jsonl');
+    fs.writeFileSync(collapsed, JSON.stringify({ v: 1, date: '2026-12-18', day: 'R1', outcome: 'full', minutes: 120, source: 'app' }) + '\n');
+    await run('import', collapsed);
+    assert.equal(lines(dir, 'example-a').length, 2);
+    // A catch-up file from elsewhere imports as two sessions, and importing twice changes nothing.
+    const catchup = path.join(dir, 'catchup.jsonl');
+    fs.writeFileSync(catchup, ['R3', 'R4'].map((d) => JSON.stringify({ v: 1, date: '2026-12-17', day: d, outcome: 'full', minutes: 60, source: 'app' })).join('\n') + '\n');
+    await run('import', catchup);
+    await run('import', catchup);
+    assert.deepEqual(lines(dir, 'example-a').map((e) => e.day), ['R1', 'R2', 'R3', 'R4']);
+    assert.equal(lines(dir, 'example-a')[0].confidence, 4, 'metadata on the existing session is kept');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('privacy: habit, blockers and notes stay out of committed files unless shared', async () => {
+  const dir = tmp();
+  const run = (...a) => quietly(() => main(['--dir', dir, '--today', '2026-12-18', '--yes', ...a]));
+  try {
+    await run('init', '--handle', 'example-p', '--start', '2026-12-18', '--time', '05:45', '--place', 'secret-cafe', '--cue', 'after-gym');
+    await run('--handle', 'example-p', '--blockers', 'my-private-blocker', '--notes', 'my-private-note');
+    const committed = ['profile.json', 'log.jsonl', 'PROGRESS.md', 'heatmap.svg'].map((f) => fs.readFileSync(path.join(dir, 'example-p', f), 'utf8')).join('\n');
+    for (const secret of ['05:45', 'secret-cafe', 'after-gym', 'my-private-blocker', 'my-private-note']) assert.ok(!committed.includes(secret), `${secret} leaked`);
+    await run('buddies', '--force');
+    assert.ok(!fs.readFileSync(path.join(dir, 'README.md'), 'utf8').includes('my-private-blocker'));
+    // The learner still sees everything locally.
+    const L = readLearner(dir, 'example-p');
+    assert.equal(L.profile.studyPlace, 'secret-cafe');
+    assert.equal(L.entries[0].blockers, 'my-private-blocker');
+    assert.equal(L.entries[0].notes, 'my-private-note');
+    assert.deepEqual(L.share, { habit: false, text: false });
+    // The private file is git-ignored by the real logs/.gitignore.
+    assert.match(fs.readFileSync(path.join(DEFAULT_ROOT, 'logs', '.gitignore'), 'utf8'), /^\*\.local\.json$/m);
+    // undo removes the private text too.
+    await run('undo', '--handle', 'example-p');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'example-p', 'private.local.json'), 'utf8')).text, {});
+
+    // Opting in commits them.
+    await run('init', '--handle', 'example-q', '--start', '2026-12-18', '--place', 'library', '--share-habit', '--share-text');
+    await run('--handle', 'example-q', '--blockers', 'shared-blocker');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'example-q', 'profile.json'), 'utf8')).studyPlace, 'library');
+    assert.equal(lines(dir, 'example-q')[0].blockers, 'shared-blocker');
+    await run('buddies', '--force');
+    assert.match(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'), /shared-blocker/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('buddies refuses to write when the branch is behind its remote', async () => {
+  assert.equal(gitBehind('.', () => '3\n'), 3);
+  assert.equal(gitBehind('.', () => { throw new Error('no upstream'); }), 0);
+});
+
+const hasGit = (() => { try { execFileSync('git', ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } })();
+test('two learners pushing to one shared fork at the same time never conflict', { skip: !hasGit && 'git not installed' }, async () => {
+  const w = tmp();
+  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+  const git = (cwd, ...a) => execFileSync('git', a, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+  try {
+    const seed = path.join(w, 'seed');
+    fs.mkdirSync(path.join(seed, 'logs'), { recursive: true });
+    fs.copyFileSync(path.join(DEFAULT_ROOT, 'logs', '.gitignore'), path.join(seed, 'logs', '.gitignore'));
+    git(seed, 'init', '-q', '-b', 'main'); git(seed, 'add', '-A'); git(seed, 'commit', '-qm', 'seed');
+    git(w, 'clone', '-q', '--bare', seed, 'fork.git');
+    for (const c of ['a', 'b']) git(w, 'clone', '-q', 'fork.git', c);
+    const cli = (c, ...a) => quietly(() => main(['--root', DEFAULT_ROOT, '--dir', path.join(w, c, 'logs'), '--yes', ...a]));
+    for (const [c, h] of [['a', 'example-ana'], ['b', 'example-ben']]) await cli(c, 'init', '--handle', h, '--start', '2026-12-15', '--today', '2026-12-15');
+    for (const day of ['15', '16', '17']) {
+      // Both log and commit before either pushes: the second push has to rebase.
+      for (const [c, h] of [['a', 'example-ana'], ['b', 'example-ben']]) {
+        await cli(c, '--handle', h, '--date', `2026-12-${day}`, '--today', `2026-12-${day}`, '--blockers', 'x');
+        git(path.join(w, c), 'add', `logs/${h}`); git(path.join(w, c), 'commit', '-qm', `${h} ${day}`);
+      }
+      for (const c of ['a', 'b']) { git(path.join(w, c), 'pull', '-q', '--rebase'); git(path.join(w, c), 'push', '-q'); }
+    }
+    // One buddy-page writer, after pulling.
+    git(path.join(w, 'a'), 'pull', '-q', '--rebase');
+    assert.equal(gitBehind(path.join(w, 'a')), 0);
+    await cli('a', 'buddies', '--today', '2026-12-17');
+    git(path.join(w, 'a'), 'add', 'logs/README.md'); git(path.join(w, 'a'), 'commit', '-qm', 'buddies'); git(path.join(w, 'a'), 'push', '-q');
+    git(path.join(w, 'b'), 'fetch', '-q');
+    assert.equal(gitBehind(path.join(w, 'b')), 1, 'b sees it is behind before regenerating');
+    await assert.rejects(cli('b', 'buddies'), /behind its remote/);
+    git(path.join(w, 'b'), 'pull', '-q', '--rebase');
+    const readme = fs.readFileSync(path.join(w, 'b', 'logs', 'README.md'), 'utf8');
+    assert.match(readme, /example-ana/); assert.match(readme, /example-ben/);
+    assert.equal(git(path.join(w, 'b'), 'status', '--porcelain'), '', 'private files are ignored, tree is clean');
+    for (const h of ['example-ana', 'example-ben']) assert.equal(lines(path.join(w, 'b', 'logs'), h).length, 3);
+  } finally { fs.rmSync(w, { recursive: true, force: true }); }
+});
+
+const worklogFile = path.join(DEFAULT_ROOT, 'site', 'js', 'worklog.js');
+test('CLI -> app -> CLI round trip keeps every session, including a same-date catch-up', { skip: !fs.existsSync(worklogFile) && 'site/js/worklog.js not there yet (generic_stuff-7)' }, async () => {
+  const W = createRequire(import.meta.url)(worklogFile);
+  const c = loadCourse(DEFAULT_ROOT);
+  const dir = tmp();
+  const run = (...a) => quietly(() => main(['--dir', dir, '--today', '2026-12-18', '--yes', '--handle', 'example-rt', ...a]));
+  try {
+    await run('init', '--start', '2026-12-17', '--share-text');
+    await run('--date', '2026-12-17', '--day', 'R1', '--confidence', '4', '--selfcheck', '3/4', '--built', 'ie-lab/r1');
+    await run('--date', '2026-12-18', '--day', 'R2', '--outcome', 'mvd');
+    await run('--date', '2026-12-18', '--day', 'R2', '--blockers', 'b');
+    await run('--date', '2026-12-18', '--day', 'R3');
+    const cliText = fs.readFileSync(path.join(dir, 'example-rt', 'log.jsonl'), 'utf8');
+    const state = { v: 1, steps: {}, done: {}, log: {}, notes: {} };
+    const imported = W.importText(state, cliText, c.items.map((i) => i.id));
+    const appText = W.exportText(imported.state || state);
+    const appFile = path.join(dir, 'from-app.jsonl');
+    fs.writeFileSync(appFile, appText);
+    const fromApp = parseLog(appText).entries;
+    for (const d of ['R1', 'R2', 'R3']) assert.ok(fromApp.some((e) => e.day === d && e.outcome === 'full'), `app export kept ${d}`);
+    assert.equal(fromApp.find((e) => e.day === 'R1').confidence, 4, 'metadata survives the app');
+    // Fresh CLI learner imports the app export and ends up in the same place.
+    await quietly(() => main(['--dir', dir, '--today', '2026-12-18', '--yes', 'init', '--handle', 'example-rt2', '--start', '2026-12-17']));
+    await quietly(() => main(['--dir', dir, '--today', '2026-12-18', '--yes', '--handle', 'example-rt2', 'import', appFile]));
+    const a = computeStats(c, readLearner(dir, 'example-rt').profile, readLearner(dir, 'example-rt').entries, '2026-12-18');
+    const b = computeStats(c, readLearner(dir, 'example-rt2').profile, readLearner(dir, 'example-rt2').entries, '2026-12-18');
+    assert.equal(b.doneCount, a.doneCount);
+    assert.equal(b.next.id, a.next.id);
+    assert.equal(b.streak.current, a.streak.current);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

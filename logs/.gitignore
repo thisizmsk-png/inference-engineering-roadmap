@@ -1,5 +1,7 @@
 # Per-clone "who am I" file written by tools/log.mjs init
 .me
+# Private study habit, blockers and notes (see FORKING.md, "Privacy first")
+*.local.json
 # Logs you do not want in git: node tools/log.mjs --dir logs/private
 private/
 *.tmp
