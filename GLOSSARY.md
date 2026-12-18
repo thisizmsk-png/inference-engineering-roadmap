@@ -3,6 +3,18 @@
 Short definitions of terms the course uses, in alphabetical order. Days link to an entry the
 first time a term appears.
 
+### Acceptance rate
+
+In speculative decoding, the probability that the target model accepts a drafted token, written α. With k drafted tokens per step and a constant α, the expected number of tokens produced per target forward pass is (1 − α^(k+1)) / (1 − α).
+
+### All-reduce
+
+A collective operation that leaves every worker with the element-wise reduction (usually the sum) of all workers' buffers. The ring algorithm runs it as a reduce-scatter followed by an all-gather and sends about twice the buffer size per worker, whatever the number of workers.
+
+### Architecture decision record
+
+A short document (ADR) that records one design decision: its context, the decision, its status and its consequences. A numbered series of ADRs lets later engineers see why the system is the way it is before changing it.
+
 ### Arithmetic intensity
 
 The number of floating-point operations a kernel performs per byte it moves to or from main
@@ -16,6 +28,10 @@ Pushing back on senders when a system is at capacity, for example by bounding a 
 ### Bank conflict
 
 A slowdown in GPU shared memory when threads of one warp access different 4-byte words that map to the same one of its 32 banks; the accesses are serialized. Padding a tile's row by one element is the classic fix.
+
+### Blameless postmortem
+
+A written review of an incident that looks for the system and process causes that allowed it, not a person to blame. It records impact, timeline, root cause and specific action items, so the same failure does not recur.
 
 ### Cache line
 
@@ -42,6 +58,10 @@ A recorded sequence of GPU operations (kernels, copies) that can be replayed wit
 ### Decode
 
 The phase of generation that produces one new token per step after the prompt has been processed. Each step reads every weight and the whole KV cache for a little computation, so it is usually memory-bound.
+
+### Disaggregation
+
+Running the prefill and decode phases of LLM inference on separate pools of workers, and moving the KV cache from prefill to decode workers. Each pool can then be sized and tuned for its own bottleneck: compute for prefill, memory bandwidth and latency for decode.
 
 ### False sharing
 
@@ -138,6 +158,10 @@ values at once, such as 4, 8 or 16 floats per instruction with NEON, AVX2 or AVX
 
 Service-level objective: a target for a measured service behaviour over a time window, for example 99% of requests have a time to first token under one second over 30 days. The allowed shortfall is the error budget.
 
+### Speculative decoding
+
+A way to produce several tokens per forward pass of a large model: a cheap draft model (or another drafter) proposes k tokens and the target model checks them all in one pass. A rejection-sampling rule keeps the output distribution exactly the same as the target's.
+
 ### Streaming multiprocessor
 
 The GPU's basic processing unit (SM): it holds registers, shared memory and schedulers, and runs many warps from one or more thread blocks at once. An H100 SXM has 132 SMs.
@@ -145,6 +169,10 @@ The GPU's basic processing unit (SM): it holds registers, shared memory and sche
 ### Tensor core
 
 A GPU unit that performs small matrix multiply-accumulates in one instruction, for low-precision inputs (fp16, bf16, FP8, int8) with higher-precision accumulation. Dense matmul peak throughput figures refer to tensor cores.
+
+### Tensor parallelism
+
+Splitting each weight matrix of a layer across several devices so they compute one layer together. In the Megatron scheme the first MLP matrix is split by columns and the second by rows, so each transformer layer needs two all-reduces per forward pass.
 
 ### TPOT
 

@@ -95,3 +95,16 @@ second TTFT p99 was 34 ms; at 40 requests per second it rose to 449 ms and goodp
 200 ms, TPOT under 50 ms) fell to 17.8 of 20.7 completed requests per second. In `sched_sim.py`,
 continuous batching kept median TTFT near 40 ms at 6 requests per second where static and
 dynamic batching exceeded 30 s.
+
+## P6 · Capstone building blocks (`p6/`)
+
+| File | Day | What it shows | Status |
+|---|---|---|---|
+| [ring_allreduce.py](p6/ring_allreduce.py) | 155 | Ring all-reduce (reduce-scatter then all-gather) for 2–8 workers, checked against a direct sum, with bytes sent per worker against 2(N−1)/N × the buffer size; ring against a naive gather for the Day 155 exercise | tested |
+| [tp_mlp.py](p6/tp_mlp.py) | 156 | A Megatron-style tensor-parallel MLP across 2 and 4 worker processes, matching the unsplit MLP; shows why a row split of the first matrix needs an extra all-reduce | tested |
+| [spec_sampling.py](p6/spec_sampling.py) | 158, 162, 163 | The speculative acceptance rule with a chi-squared test; a draft-then-verify loop with exact greedy equality and a matching 2-token joint distribution; measured tokens per step against (1 − α^(k+1)) / (1 − α); the Day 158 exercise | tested |
+
+Measured during authoring: a 32 MiB fp16 all-reduce on 8 GPUs at an assumed 300 GB/s per GPU
+takes about 0.20 ms with the ring and 1.57 ms through one worker. With a draft token costing 5% of
+a target step, the best draft length is k = 4 (1.92× speedup) at α = 0.6 and k = 10 (3.70×) at
+α = 0.85.
