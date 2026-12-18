@@ -1,0 +1,91 @@
+---
+id: P4
+title: GPU kernels for inference
+phase: 4
+weeks: [14, 18]
+---
+
+# P4 · GPU kernels for inference
+
+You write the kernels an inference engine spends its time in, first in CUDA to see the hardware
+and then in Triton to be productive: bandwidth-bound elementwise and reduction kernels, a fused
+softmax, a tiled matrix multiply with autotuning, a flash-attention forward pass, and an INT8
+GEMV for decode. Every kernel is tested against a reference, measured against the GPU's roofline,
+and explained with a profiler. At the end you call them from PyTorch inside your GPT-2 and show
+what they change end to end.
+
+GPU time is rented by the hour (Day 94 plans a budget of roughly 25 GPU-hours on an L4-class
+card). Every GPU day also has a CPU-only path: Triton's interpreter (`TRITON_INTERPRET=1`)
+checks correctness, and the paper-and-pencil models in `gpu_sim.py` let you reason about
+coalescing, bank conflicts and occupancy without a GPU.
+
+## Spec
+
+- `p4-kernels/kernels.cu`: one mode per kernel (SAXPY, transpose, reductions, softmax, matmul,
+  INT8 GEMV), each timed with CUDA events and checked against a CPU reference.
+- `p4-kernels/triton_kernels.py`: fused softmax, autotuned matmul and causal/non-causal
+  flash-attention forward, tested against PyTorch on odd shapes.
+- `p4-kernels/tests/`: a test matrix per kernel (dtypes, shapes that do not divide the block
+  sizes, edge cases) runnable with one command, on the GPU or with the Triton interpreter.
+- `results/`: bandwidth and FLOP/s tables, a roofline chart with every kernel placed on it, and
+  Nsight Systems and Nsight Compute captures with notes.
+- `REPORT.md`: kernel-by-kernel results and the end-to-end effect on GPT-2 decode.
+
+Reference solutions: [exercises/solutions/p4/](../exercises/solutions/p4/). The CUDA and Triton
+files are untested drafts (written without GPU access) that print PASS or FAIL on first run;
+`gpu_sim.py` and `split_k_attention.py` are tested on the CPU.
+
+## Milestone 1
+
+**Day 97 · Vector add, SAXPY and effective bandwidth.** A correct, error-checked SAXPY with
+event timing, its effective bandwidth as a fraction of the datasheet peak, a block-size sweep, and
+the coalesced-versus-strided comparison.
+
+## Milestone 2
+
+**Day 104 · Fused softmax in Triton and CUDA.** Row softmax in both, tested on widths that are
+not powers of two, with achieved bandwidth compared to `torch.softmax` and to the copy kernel.
+
+## Milestone 3
+
+**Day 111 · Triton matmul with autotuning.** A tiled fp16 matmul with grouped ordering and an
+autotuning search, compared to cuBLAS across sizes, with the chosen configurations explained.
+
+## Milestone 4
+
+**Day 118 · A flash-attention forward kernel in Triton.** Causal and non-causal attention matching
+PyTorch's SDPA, timed across sequence lengths, with memory use compared to naive attention.
+
+## Milestone 5
+
+**Day 125 · End-to-end integration and report.** At least two of your kernels called from
+PyTorch in GPT-2 decode on a GPU, with tokens per second before and after, a timeline capture,
+and the report.
+
+## Stretch goals
+
+- Add register tiling (each thread computes a 4 × 4 or 8 × 8 block of outputs) to the CUDA matmul
+  and close as much of the gap to cuBLAS as you can.
+- Write the paged decode-attention kernel in Triton: read K and V through a block table, with
+  split-K across the context.
+- Port the INT8 GEMV to int4 with group-128 scales and unpack nibbles in registers.
+- Capture a GPT-2 decode step in a CUDA graph and measure the launch-overhead saving at batch 1.
+
+## Rubric
+
+| Area | 1 · Not yet | 2 · Developing | 3 · Solid | 4 · Excellent |
+|---|---|---|---|---|
+| Correctness | Runs on one shape | Checked against a reference on a few shapes | Test matrix with odd shapes and stated tolerances per dtype | Tests also run on the CPU interpreter and catch injected bugs |
+| Understanding | Copied structure | Can explain the indexing | Can explain each kernel's bottleneck on the roofline | Can predict the effect of a change (tile size, padding, warps) before measuring |
+| Performance | Unmeasured | Times only | Bandwidth or FLOP/s as a fraction of peak, compared with a vendor baseline | Profile-driven improvement with Nsight evidence |
+| Engineering | Scripts | Some structure | One command builds, tests and benchmarks | Results reproducible on a fresh rented machine from the README |
+| Communication | No report | Numbers without context | Roofline chart and per-kernel explanations | A newcomer could learn GPU performance from the report |
+
+## Acceptance criteria
+
+- [ ] `kernels.cu` (or yours) builds with one command and every mode prints PASS on your GPU.
+- [ ] The Triton tests pass on the GPU and under `TRITON_INTERPRET=1` with small shapes.
+- [ ] SAXPY reaches at least 70% of the datasheet memory bandwidth, and the report explains the gap.
+- [ ] The roofline chart places SAXPY, softmax, transpose, matmul and attention, with achieved numbers.
+- [ ] The report includes one Nsight Systems timeline and one Nsight Compute analysis with conclusions.
+- [ ] GPT-2 decode on a GPU uses at least two of your kernels, with tokens per second before and after.

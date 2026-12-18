@@ -9,6 +9,10 @@ The number of floating-point operations a kernel performs per byte it moves to o
 memory. Low intensity means the kernel is limited by memory bandwidth; high intensity means it
 can be limited by compute.
 
+### Bank conflict
+
+A slowdown in GPU shared memory when threads of one warp access different 4-byte words that map to the same one of its 32 banks; the accesses are serialized. Padding a tile's row by one element is the classic fix.
+
 ### Cache line
 
 The unit in which data moves between memory and the CPU caches, 64 bytes on most current
@@ -18,6 +22,10 @@ use every byte of each line are faster.
 ### Critical batch size
 
 The batch size at which a decode step's arithmetic intensity reaches the hardware's ops-to-byte ratio, so the step stops being memory-bound and becomes compute-bound. For bf16 weights it is roughly equal to the ops-to-byte ratio (about 295 on an H100); the KV cache, which each sequence reads separately, pushes it higher.
+
+### CUDA graph
+
+A recorded sequence of GPU operations (kernels, copies) that can be replayed with a single launch. It removes per-kernel CPU launch overhead, which dominates small-batch decode, but requires fixed shapes and memory addresses.
 
 ### Decode
 
@@ -37,6 +45,10 @@ An 8-bit floating-point format. E4M3 (4 exponent bits, 3 mantissa bits, maximum 
 
 Quantization with one scale (and possibly zero point) per group of consecutive weights, typically 32 to 128, instead of per row or per tensor. Smaller groups confine the damage of large values and cost extra bits for the scales: an fp16 scale per 128 weights adds 0.125 bits per weight.
 
+### Kernel fusion
+
+Combining several operations into one GPU kernel so intermediate results stay in registers or shared memory instead of being written to and read back from main memory. It mainly speeds up memory-bound chains such as residual add plus normalization.
+
 ### KV cache
 
 Stored key and value tensors from earlier tokens, kept per layer, so each new token attends to them without recomputing them. Its size grows with every token and is often what limits how many requests fit in memory.
@@ -47,9 +59,17 @@ The rate at which data can be moved between main memory and the processor, in by
 second. It is measured with streaming kernels such as the STREAM triad and is the slope of the
 roofline chart.
 
+### Memory coalescing
+
+Combining the memory accesses of a warp's 32 threads into as few 32-byte sectors as possible. When neighbouring threads access neighbouring addresses, every byte moved is used; strided or scattered access moves many unused bytes.
+
 ### Mixture of experts
 
 A model whose MLP layers are replaced by several "expert" MLPs, of which a router picks a few (top-k) for each token. Each token does the FLOPs of the active experts only, but all experts must be stored, and a large batch touches most of them.
+
+### Occupancy
+
+The number of warps resident on a GPU streaming multiprocessor divided by the maximum it supports. It is limited by threads per block, registers per thread and shared memory per block. Higher occupancy helps hide latency but is not a goal in itself.
 
 ### Online softmax
 
@@ -62,6 +82,10 @@ A processor's peak arithmetic rate divided by its memory bandwidth, in FLOPs per
 ### Outlier features
 
 A small number of activation channels in large transformers whose values are tens of times larger than the rest. With one scale per tensor they force a coarse step size on every other channel, which is why activations are much harder to quantize than weights.
+
+### Paged attention
+
+Storing the KV cache in fixed-size blocks drawn from a shared pool, with a per-sequence block table mapping token positions to blocks, and attention kernels that read through that table. It removes most KV memory waste and enables sharing and preemption.
 
 ### Perplexity
 
@@ -86,6 +110,14 @@ memory-bound and how far it is from the best possible speed.
 Single instruction, multiple data: vector instructions that apply one operation to several
 values at once, such as 4, 8 or 16 floats per instruction with NEON, AVX2 or AVX-512.
 
+### Streaming multiprocessor
+
+The GPU's basic processing unit (SM): it holds registers, shared memory and schedulers, and runs many warps from one or more thread blocks at once. An H100 SXM has 132 SMs.
+
+### Tensor core
+
+A GPU unit that performs small matrix multiply-accumulates in one instruction, for low-precision inputs (fp16, bf16, FP8, int8) with higher-precision accumulation. Dense matmul peak throughput figures refer to tensor cores.
+
 ### TPOT
 
 Time per output token: the average time between streamed tokens after the first one, closely related to inter-token latency. It is set mostly by the cost of a decode step.
@@ -93,6 +125,10 @@ Time per output token: the average time between streamed tokens after the first 
 ### TTFT
 
 Time to first token: the time from sending a request to receiving the first generated token. It includes queueing, tokenization and prefill.
+
+### Warp
+
+A group of 32 GPU threads that the hardware schedules and issues together. Threads in a warp that take different branches run the paths one after the other (divergence); memory accesses are combined per warp.
 
 ### Zero point
 

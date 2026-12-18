@@ -67,3 +67,15 @@ FP32 stops scaling at about 120 GB/s from 4 threads (DRAM-bound); INT8 keeps sca
 moves 4× fewer bytes but is limited per core by its convert-and-multiply work. The llama.cpp
 commands for Day 83 were checked against the help output of llama.cpp build 11960; the sweep
 itself was not run during authoring.
+
+## P4 · GPU kernels for inference (`p4/`)
+
+| File | Day | What it shows | Status |
+|---|---|---|---|
+| [gpu_sim.py](p4/gpu_sim.py) | 93, 99, 100, 108 | Sectors per warp access, shared-memory bank conflicts, occupancy limits for A100, L4 and H100 | tested |
+| [split_k_attention.py](p4/split_k_attention.py) | 117, 122 | Split-K decode attention with the merge step; a paged KV cache read through block tables | tested |
+| [kernels.cu](p4/kernels.cu) | 97–107, 109, 120 | SAXPY, transpose (naive, tiled, padded), reductions, online softmax, matmul (naive, tiled, cuBLAS), INT8 GEMV; each checks itself and prints PASS or FAIL | untested (no NVIDIA GPU during authoring) |
+| [triton_kernels.py](p4/triton_kernels.py) | 104, 111, 118 | Fused softmax, autotuned matmul, causal flash-attention forward; `--cpu` runs under `TRITON_INTERPRET=1` | untested (no Triton during authoring) |
+
+The untested files were reviewed by hand for indexing, masking and synchronization, but expect
+to fix small problems on first compile. Their built-in checks tell you whether they work.
