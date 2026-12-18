@@ -7,5 +7,9 @@
   "studyPlace": "kitchen table",
   "cue": "After I pour my coffee",
   "example": true,
-  "frozenAt": "2026-12-18"
+  "frozenAt": "2026-12-18",
+  "share": {
+    "habit": true,
+    "text": true
+  }
 }

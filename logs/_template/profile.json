@@ -3,7 +3,8 @@
   "handle": "your-github-handle",
   "startDate": "2027-01-04",
   "includeRampUp": true,
-  "studyTime": "06:30",
-  "studyPlace": "kitchen table",
-  "cue": "After I pour my coffee"
+  "share": {
+    "habit": false,
+    "text": false
+  }
 }

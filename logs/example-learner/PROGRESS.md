@@ -68,7 +68,9 @@ Sun ■ × · · · · · · · · · · · · · · · · · · · · · · · 
 |  | [Milestone 2](../../projects/P5-serving-engine.md#milestone-2) | [Day 139](../../days/05-serving/day-139.md) | upcoming |
 |  | [Milestone 3](../../projects/P5-serving-engine.md#milestone-3) | [Day 146](../../days/05-serving/day-146.md) | upcoming |
 |  | [Milestone 4](../../projects/P5-serving-engine.md#milestone-4) | [Day 153](../../days/05-serving/day-153.md) | upcoming |
-| P6 · Capstone | Milestone 1 | Day 174 | upcoming |
+| [P6 · Capstone](../../projects/P6-capstone.md) | [Milestone 1](../../projects/P6-capstone.md#milestone-1) | [Day 159](../../days/06-scale-capstone-sde2/day-159.md) | upcoming |
+|  | [Milestone 2](../../projects/P6-capstone.md#milestone-2) | [Day 162](../../days/06-scale-capstone-sde2/day-162.md) | upcoming |
+|  | [Milestone 3](../../projects/P6-capstone.md#milestone-3) | [Day 169](../../days/06-scale-capstone-sde2/day-169.md) | upcoming |
 
 ## Weak topics to review
 
