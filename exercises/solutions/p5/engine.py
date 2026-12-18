@@ -11,7 +11,12 @@ prefill token). Everything else is real serving logic:
   with OpenAI-style chunks so the same client can drive vLLM and llama.cpp's server (Day 151)
 - continuous batching: requests join and leave the running batch every iteration (Day 135)
 - paged KV cache via BlockManager, with preemption by recompute when blocks run out (Day 139)
-- prefix caching: prompt blocks already in cache skip prefill (Day 141)
+- prefix caching: prompt blocks already in cache skip prefill (Day 141); a block is published
+  to the cache only after the iteration that computes its KV, and the mock model reads its
+  context back through the block table, so a bad cache entry changes the output
+- admission control: a request whose prompt plus max_tokens can never fit in the KV pool is
+  rejected with 400 before streaming starts, and an unexpected allocation failure fails only
+  that request (Day 139)
 - chunked prefill: at most PREFILL_CHUNK prompt tokens per iteration, so long prompts do not
   stall everyone else's decode (Day 142)
 - stop conditions: max_tokens and a stop token (Day 143)
@@ -24,7 +29,7 @@ import json
 import time
 import zlib
 
-from block_manager import BlockManager, OutOfBlocks
+from block_manager import BlockManager, KVError, OutOfBlocks
 
 T0, T1, TP = 0.008, 0.0003, 0.00002     # seconds: per iteration, per running sequence, per prefill token
 STOP_TOKEN = 0
@@ -52,6 +57,7 @@ class Request:
         self.target = 0                     # context tokens that need KV before decoding
         self.queue = asyncio.Queue()        # tokens to stream; None = finished
         self.cancelled = False
+        self.error = None                   # set when the engine fails this request
         self.arrived = time.monotonic()
         self.first_token_at = None
 
@@ -63,26 +69,50 @@ class Engine:
         self.waiting, self.running = [], []
         self.wake = asyncio.Event()
         self.m = dict(requests_total=0, requests_rejected_total=0, requests_cancelled_total=0,
-                      requests_finished_total=0, preemptions_total=0, tokens_generated_total=0,
+                      requests_finished_total=0, requests_failed_total=0, requests_invalid_total=0,
+                      preemptions_total=0, tokens_generated_total=0,
                       prefill_tokens_total=0, prefix_cache_hit_tokens_total=0, iterations_total=0)
         self.ttft_sum = 0.0
 
     # ------------------------------------------------------------ admission
+    def check(self, req):
+        """Return None if the request can ever be served, else the reason it cannot."""
+        if req.max_tokens < 1:
+            return "max_tokens must be at least 1"
+        need = self.bm.blocks_for(len(req.prompt) + req.max_tokens)
+        if need > self.bm.num_blocks:
+            return "prompt plus max_tokens needs %d KV blocks; the engine has %d" % (need, self.bm.num_blocks)
+        return None
+
     def submit(self, req):
+        """'ok', 'invalid' (never servable, HTTP 400) or 'full' (queue full, HTTP 429)."""
+        req.error = self.check(req)
+        if req.error:
+            self.m["requests_invalid_total"] += 1
+            return "invalid"
         if len(self.waiting) >= self.max_queue:
             self.m["requests_rejected_total"] += 1
-            return False
+            return "full"
         self.m["requests_total"] += 1
         self.waiting.append(req)
         self.wake.set()
-        return True
+        return "ok"
 
-    def _finish(self, req, cancelled=False):
+    def _fail(self, req, reason):
+        """Fail one request without stopping the loop: free its blocks and tell its client."""
+        req.error = reason
+        if req in self.waiting:
+            self.waiting.remove(req)
+        self._finish(req, cancelled=False, failed=True)
+
+    def _finish(self, req, cancelled=False, failed=False):
         if req in self.running:
             self.running.remove(req)
         if req.id in self.bm.tables:
             self.bm.free_sequence(req.id)
-        self.m["requests_cancelled_total" if cancelled else "requests_finished_total"] += 1
+        key = "requests_failed_total" if failed else (
+            "requests_cancelled_total" if cancelled else "requests_finished_total")
+        self.m[key] += 1
         req.queue.put_nowait(None)
 
     def _preempt(self):
@@ -115,6 +145,9 @@ class Engine:
                 try:
                     hit = self.bm.add_sequence(r.id, ctx)
                 except OutOfBlocks:
+                    if not self.running:          # nothing to wait for: it can never fit
+                        self._fail(r, "does not fit in the KV cache")
+                        continue
                     break
                 self.waiting.pop(0)
                 r.target = len(ctx)
@@ -125,6 +158,7 @@ class Engine:
                 await asyncio.sleep(0.001)
                 continue
             # one iteration: a chunk of prefill plus one decode token for every prefilled sequence
+            # (KV for these positions is written after the sleep, when the iteration is done)
             budget, prefill_tokens = self.chunk, 0
             for r in self.running:
                 need = r.target - r.prefilled
@@ -137,11 +171,18 @@ class Engine:
             await asyncio.sleep(T0 + T1 * len(decoding) + TP * prefill_tokens)
             self.m["iterations_total"] += 1
             self.m["prefill_tokens_total"] += prefill_tokens
+            for r in self.running:                   # the iteration finished: its KV now exists
+                self.bm.computed(r.id, r.prefilled)
             now = time.monotonic()
             for r in list(decoding):
                 if r not in self.running:
                     continue                         # preempted earlier in this loop
-                tok = mock_next_token(r.prompt + r.out)
+                try:
+                    ctx = self.bm.read_kv(r.id, r.target)   # what attention would read
+                except KVError as e:
+                    self._fail(r, str(e))
+                    continue
+                tok = mock_next_token(ctx)
                 if r.stop_after is not None and len(r.out) >= r.stop_after:
                     tok = STOP_TOKEN
                 while True:
@@ -149,8 +190,9 @@ class Engine:
                         self.bm.append_token(r.id, tok)
                         break
                     except OutOfBlocks:
-                        if self.running[-1] is r and len(self.running) == 1:
-                            raise RuntimeError("a single sequence does not fit in the KV cache")
+                        if len(self.running) == 1:   # alone and still no room: fail only this one
+                            self._fail(r, "does not fit in the KV cache")
+                            break
                         self._preempt()
                         if r not in self.running:
                             break
@@ -166,6 +208,7 @@ class Engine:
                 self.m["tokens_generated_total"] += 1
                 r.target += 1                        # the new token's KV now exists too
                 r.prefilled += 1
+                self.bm.computed(r.id, r.prefilled)
                 r.queue.put_nowait(tok)
                 if len(r.out) >= r.max_tokens:
                     self._finish(r)
@@ -210,14 +253,21 @@ async def handle(engine, reader, writer):
         except (ValueError, TypeError):
             respond(400, "bad json\n")
             req = None
-        if req is not None and not engine.submit(req):
+        status = engine.submit(req) if req is not None else None
+        if status == "invalid":
+            respond(400, json.dumps({"error": req.error}) + "\n", "application/json")
+        elif status == "full":
             respond(429, "queue full, retry later\n")
-        elif req is not None:
+        elif status == "ok":
             writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\n"
                          b"Connection: close\r\n\r\n")
             try:
                 while True:
                     tok = await req.queue.get()
+                    if tok is None and req.error:
+                        writer.write(b"event: error\ndata: " + json.dumps({"error": req.error}).encode() + b"\n\n")
+                        await writer.drain()
+                        break                        # no [DONE]: the client must see a failure
                     if tok is None:
                         writer.write(b"data: [DONE]\n\n")
                         await writer.drain()

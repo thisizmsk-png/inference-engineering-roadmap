@@ -85,9 +85,9 @@ to fix small problems on first compile. Their built-in checks tell you whether t
 | File | Day | What it shows | Status |
 |---|---|---|---|
 | [sched_sim.py](p5/sched_sim.py) | 129, 131, 134 | M/M/1 against theory and Little's law; static, dynamic and continuous batching under Poisson load | tested |
-| [block_manager.py](p5/block_manager.py) | 137, 139, 141 | Paged KV blocks with reference counts, prefix caching by chained block hashes, LRU eviction, failure without leaks | tested |
+| [block_manager.py](p5/block_manager.py) | 137, 139, 141 | Paged KV blocks with reference counts; reserved versus computed positions, with blocks published to the prefix cache only after their KV exists; chained block hashes, LRU eviction, failure without leaks | tested |
 | [detok.py](p5/detok.py) | 143 | Incremental UTF-8 detokenization and stop strings that never leak | tested |
-| [engine.py](p5/engine.py) | 130–145 | Asyncio HTTP/SSE engine with a mock model: continuous batching, paging, preemption by recompute, prefix caching, chunked prefill, stop token, metrics, cancellation, 429 backpressure, OpenAI-style `/v1/completions` | tested via `loadgen.py --selftest` |
+| [engine.py](p5/engine.py) | 130–145 | Asyncio HTTP/SSE engine with a mock model that reads its context back through the block table: 400 for requests that can never fit the KV pool, per-request failure isolation, continuous batching, paging, preemption by recompute, prefix caching, chunked prefill, stop token, metrics, cancellation, 429 backpressure, OpenAI-style `/v1/completions` | tested via `loadgen.py --selftest` and `python3 -m unittest test_engine` |
 | [loadgen.py](p5/loadgen.py) | 128, 146, 149–151 | Open- and closed-loop load, TTFT/TPOT/E2E percentiles, goodput, native and OpenAI APIs; `--selftest` checks the engine end to end | tested |
 
 Measured during authoring with the mock model (`loadgen.py --selftest`): at 10 requests per
