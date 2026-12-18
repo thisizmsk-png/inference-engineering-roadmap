@@ -1,0 +1,41 @@
+# Build output
+*.o
+*.out
+*.a
+*.so
+*.dylib
+*.exe
+build/
+bin/
+*.dSYM/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Benchmark and profiler output
+*.nsys-rep
+*.ncu-rep
+*.qdrep
+perf.data
+perf.data.old
+trace.json
+
+# Model weights and large data never belong in this repository
+*.safetensors
+*.gguf
+*.bin
+*.pt
+*.pth
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Node (site tooling)
+node_modules/
