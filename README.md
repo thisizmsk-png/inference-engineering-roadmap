@@ -45,6 +45,8 @@ prerequisite, start with the ten optional one-hour ramp-up days (R1–R10).
 4. On Saturdays work on the project milestone; on Sundays do the weekly review.
 5. When a day goes badly, do its *minimum viable day* instead and move on. Use the flex day
    (every second Friday) to catch up.
+6. Keep the [habit tracker](HABIT-TRACKER.md)'s rules (never miss twice, Sunday review), and use
+   [NOTATION.md](NOTATION.md) for the symbols and units in the math days.
 
 Each day lives in its own file under [days/](days/), grouped by phase. Projects are in
 [projects/](projects/), starter code and worked solutions in [exercises/](exercises/), and
