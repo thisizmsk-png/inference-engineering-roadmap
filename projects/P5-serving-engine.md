@@ -92,19 +92,21 @@ same workload and SLO, with a written explanation of every large difference, and
 - [ ] A shared prompt prefix is served from the prefix cache (visible in `/metrics`), and chunked prefill bounds the decode stall caused by a long prompt.
 - [ ] A test shows that two tenants sending the same prompt never share prefix-cache blocks, including blocks filled by generated tokens, while one tenant's repeat still hits.
 - [ ] A disconnected client's request is cancelled and its blocks freed; a full queue returns 429.
-- [ ] `results/` has open-loop latency percentiles against arrival rate for your engine, vLLM and llama.cpp's server, with the SLO and goodput, and every row is labelled with its source: `measured (GPU)`, `measured (CPU)` or `not measured` with the reason.
+- [ ] `results/` has open-loop latency percentiles against arrival rate for your engine, vLLM and llama.cpp's server, with the SLO and goodput, and every row carries its [result label](../NOTATION.md#result-labels): `measured (GPU)`, `measured (CPU)`, `measured (CPU backend)` or `not measured` with the reason, and for your engine on the mock or tiny model `measured (CPU) scheduler + HTTP; simulation model time`.
+- [ ] `DESIGN.md` covers goals, non-goals, architecture, scheduling and memory policy, failure modes, metrics and alternatives considered.
+- [ ] Someone else reviewed `DESIGN.md` (your study buddy on Day 154), its "Review" section lists their comments with your response to each and starts with `Review status: peer-verified`, and you reviewed theirs in return. Day 154's solo fallback records `provisional (solo)` instead, which completes the day but not this criterion until a person reviews the doc.
 
 ## CPU-only path
 
 Every P5 requirement except a GPU number can be met on a laptop, and none of it is graded lower:
 
-- Your engine with the timing mock or the tiny model is **measured (CPU)**: its scheduling, memory
-  and HTTP behaviour are real; only the step time is modelled, and the report says so.
+- Your engine with the timing mock or the tiny model has two parts: its scheduling, memory and
+  HTTP behaviour is **measured (CPU)** and the model's step time is **simulation**, so its curves
+  are labelled `measured (CPU) scheduler + HTTP; simulation model time`
+  ([result labels](../NOTATION.md#result-labels)).
 - llama.cpp's server runs on a CPU, so that comparison is **measured (CPU)** with a small model.
 - vLLM runs on its CPU backend ([Day 149](../days/05-serving/day-149.md)) and is labelled
   **measured (CPU backend)**. If it will not run on your machine, record it as **not measured**
   and compare your engine with llama.cpp only.
 - Never turn a CPU number into a GPU capacity claim; the report keeps the two kinds of evidence in
   separate tables.
-- [ ] `DESIGN.md` covers goals, non-goals, architecture, scheduling and memory policy, failure modes, metrics and alternatives considered.
-- [ ] Someone else reviewed `DESIGN.md` (your study buddy on Day 154), and its "Review" section lists their comments with your response to each; you reviewed theirs in return.

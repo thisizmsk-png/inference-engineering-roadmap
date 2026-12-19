@@ -47,6 +47,11 @@ prerequisite, start with the ten optional one-hour ramp-up days (R1–R10).
    (every second Friday) to catch up.
 6. Keep the [habit tracker](HABIT-TRACKER.md)'s rules (never miss twice, Sunday review), and use
    [NOTATION.md](NOTATION.md) for the symbols and units in the math days.
+7. Arrange a reviewer now. Two gates need another person: someone reviews your P5 design doc
+   (Day 154) and your capstone pull request in `ie-lab` (Day 170), and you review theirs. A study
+   buddy ([FORKING.md](FORKING.md), section 5), a colleague or a mentor all work; ask in the first
+   month, not the week before. Without one you can finish those days with **provisional (solo)**
+   status, which becomes **peer-verified** once someone reviews the work, even months later.
 
 Each day lives in its own file under [days/](days/), grouped by phase. Projects are in
 [projects/](projects/), starter code and worked solutions in [exercises/](exercises/), and

@@ -72,6 +72,14 @@ with a cache, Θ(n) and Θ(n²).
 ## Result labels
 
 Every number you report carries one of these, and they are kept in separate tables:
-**measured (GPU)**, **measured (CPU)**, **measured (CPU backend)**, **estimated** (a model or bound),
-**simulation** (a mock or tiny model), **supplied** (someone else's published number, with its URL
+**measured (GPU)**, **measured (CPU)** (real code or real weights timed on a CPU), **measured (CPU
+backend)** (an engine's CPU backend, such as vLLM's), **estimated** (a model or bound),
+**simulation** (a mock or tiny model, a simulator, or a simulated cost), **supplied** (someone else's published number, with its URL
 and access date) or **not measured** (with the reason).
+
+A number with a measured part and a simulated part carries both labels, one per part. The usual
+case is a load curve from your P5 engine on the timing mock or `TinyLM`: the scheduler, queueing
+and HTTP time is **measured (CPU)**, the model's service time is **simulation**, and the row says
+`measured (CPU) scheduler + HTTP; simulation model time`. Such a curve supports claims about
+scheduling, never about model capacity. P5, P6 and [SDE2-LEVEL.md](SDE2-LEVEL.md) use these
+labels and no others.

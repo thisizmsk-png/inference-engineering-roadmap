@@ -78,7 +78,8 @@ runbooks and postmortems (Day 171).
 
 In this course: every phase retrospective asks you to write a short explainer for an engineer
 one phase behind you; the capstone write-up is written for a public audience; you and a study
-buddy review each other's P5 design doc (Day 154) and P6 capstone pull request (Day 170); and you
+buddy review each other's P5 design doc (Day 154) and P6 capstone pull request (Day 170), both in
+your `ie-lab` repositories, so arrange that reviewer before you start (see the README); and you
 make one scoped contribution to an open-source inference engine (Days 152 and 166), where
 maintainers you do not know review your work.
 
@@ -113,10 +114,10 @@ SDE-2 level, for the purposes of this course, is a 3 on every dimension with evi
 4 on at least two. Keep the ratings in `ie-lab/notes/sde2-self-assessment.md` and compare
 them across the six checkpoints.
 
-A rating counts only with evidence of the right kind. Label each piece of evidence
-**simulation** (a mock or tiny model, a simulator, a cost model), **real model** (real weights
-on a CPU) or **GPU** (measured on accelerator hardware), and do not let one stand in for
-another. Four dimensions need more than a self-rating at Day 180:
+A rating counts only with evidence of the right kind. Label each piece of evidence with the
+[result labels](NOTATION.md#result-labels), mainly **simulation** (a mock or tiny model, a
+simulator, a cost model), **measured (CPU)** (real code or real weights timed on a CPU) and
+**measured (GPU)**, and do not let one stand in for another. Four dimensions need more than a self-rating at Day 180:
 
 - **Operational excellence 3 or above** needs the Day 171 game day: a before, during and after
   table of TTFT p99, error rate and free KV blocks, a canary stop threshold written down before
@@ -127,7 +128,9 @@ another. Four dimensions need more than a self-rating at Day 180:
   prefix cache, because a shared cache is a security boundary as well as a speed-up.
 - **Mentoring and communication 3 or above** needs written reviews given and received: your
   review of a peer's design doc or pull request, their review of yours with your responses, and
-  the link to your open-source pull request or issue comment, whatever its outcome.
+  the link to your open-source pull request or issue comment, whatever its outcome. Reviews
+  marked **provisional (solo)** ([FORKING.md](FORKING.md), section 5) do not count here until a
+  person has reviewed your work and the status reads peer-verified.
 
 Passing this gate means you practised these behaviours on your own systems. It is preparation
 for production experience, not proof of it: an interviewer will still ask what you shipped,

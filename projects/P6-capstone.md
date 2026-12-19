@@ -68,7 +68,7 @@ Option A, both greedy and sampled acceptance). Reviewed on Day 161 against the c
 **Day 167 · Tested, integrated and measured.** Correctness tests (Day 162), a parameter sweep on two
 workloads (Day 163, on the standalone core and labelled as such), integration into the P5 engine
 behind a flag with its rollback test (Day 164), open-loop load curves with the feature on and off
-(Day 165), and at least two ablations (Day 167). Every number is labelled simulation or real model.
+(Day 165), and at least two ablations (Day 167). Every number carries a [result label](../NOTATION.md#result-labels): simulation, measured (CPU) or measured (GPU).
 
 ## Milestone 3
 
@@ -101,7 +101,7 @@ Used on Days 172, 177 and 179. Score each row 1–4 with one sentence of evidenc
 | Capacity math | None | Rough numbers, gaps | Tokens per second, KV bytes, GPUs per replica, replica count | Checks numbers against a known reference point and revises |
 | Design | Boxes without reasons | Reasonable components | Batching, memory, parallelism and routing chosen with reasons | Trade-offs compared with numbers; failure and overload handled |
 | Operations | Not mentioned | Mentions monitoring | SLOs, alerts, autoscaling and rollout | Runbook-level detail on the two most likely incidents |
-| Evidence | Claims without numbers | Numbers without a source | Each number labelled simulation, real model (CPU) or GPU | Says what each kind of evidence can and cannot support, unprompted |
+| Evidence | Claims without numbers | Numbers without a source | Each number labelled simulation, measured (CPU) or measured (GPU) | Says what each kind of evidence can and cannot support, unprompted |
 | Communication | Hard to follow | Mostly clear | Structured, checks in with the interviewer | Drives the session, adapts to hints, summarizes the decision |
 | Coding (coding rounds) | Does not finish | Works with help | Correct, tested, explained aloud | Clean, tested edge cases, complexity stated without prompting |
 
@@ -134,9 +134,9 @@ Used on Days 172, 177 and 179. Score each row 1–4 with one sentence of evidenc
 - [ ] `RESULTS.md` has the baseline, a sweep on two workloads, on/off load curves (A and B) or tile-size results (C), at least two ablations, and the result stated against the success threshold.
 - [ ] The feature runs inside the P5 engine behind a flag (A and B), or the kernel is callable from your model code (C).
 - [ ] `WRITEUP.md`, `README.md`, at least two ADRs and a demo of at most two minutes exist, and the quick start works from a fresh clone.
-- [ ] Every result in `RESULTS.md` and `WRITEUP.md` is labelled simulation, real model (CPU) or GPU, and no speedup claim rests on simulation alone.
+- [ ] Every result in `RESULTS.md` and `WRITEUP.md` carries a [result label](../NOTATION.md#result-labels) (simulation, measured (CPU) or measured (GPU)), and no speedup claim rests on simulation alone.
 - [ ] The Day 171 game day has a table of TTFT p99, error rate and free KV blocks before, during and after the incident; a canary stop threshold written down before it started; the rollback taken; and recovery to within the baseline's spread.
 - [ ] If the engine shares a prefix cache, a test shows two tenants never share cache blocks.
 - [ ] A reviewer (a study partner, or you a week later from a fresh clone) replayed the game day from the runbook alone and recorded the result.
-- [ ] The capstone's integration was submitted as a pull request to your own repository and reviewed by your study buddy (Day 170), with every comment answered; you reviewed theirs.
+- [ ] The capstone's integration was opened as a pull request in your `ie-lab` repository (not your fork of the course) and reviewed by another person, your study buddy on Day 170, with every comment answered and `Review status: peer-verified` recorded; you reviewed theirs. Day 170's solo fallback records `provisional (solo)` instead, which completes the day but not this criterion until a person reviews the pull request.
 - [ ] One scoped open-source contribution to vLLM, SGLang or llama.cpp (Days 152 and 166): a pull request, or a reproduction, bisect result or benchmark posted on an issue, linked from `p6/README.md` whatever its review outcome.
