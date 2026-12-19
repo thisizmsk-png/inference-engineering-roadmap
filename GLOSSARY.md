@@ -43,6 +43,14 @@ use every byte of each line are faster.
 
 Splitting a long prompt's prefill into chunks processed over several scheduler iterations, with a fixed prefill-token budget per iteration, so one long prompt cannot stall every other request's decode step.
 
+### Constrained decoding
+
+Generation that only allows tokens keeping the output valid under a grammar or JSON schema: at each step a mask removes every token that would break the grammar before sampling. Engines precompile the grammar so the mask costs little per step; output becomes reliably parseable, but a too-tight grammar can lower answer quality.
+
+### Context parallelism
+
+Splitting one long sequence across several devices along the token dimension, so each holds part of the KV cache and computes attention for its share. Ring attention passes key and value blocks around the devices while they compute, which lets context grow with the number of devices.
+
 ### Continuous batching
 
 Iteration-level scheduling: at every decode step the engine adds waiting requests to free batch slots and removes finished ones, instead of running a fixed batch until all its requests finish. It keeps the GPU busy when output lengths vary.
@@ -69,6 +77,14 @@ A slowdown that happens when threads on different cores write to different varia
 in the same cache line. The coherence protocol moves the whole line back and forth between
 cores even though no data is actually shared.
 
+### FlashAttention
+
+An exact attention algorithm that processes queries, keys and values in tiles held in on-chip memory and uses the [online softmax](#online-softmax), so the full score matrix is never written to main memory. It turns attention's memory traffic from quadratic in sequence length to linear; later versions improve parallelism and use newer GPU features.
+
+### FP4
+
+4-bit floating point (E2M1: one sign, two exponent bits and one mantissa bit), usable only with shared scales. MXFP4 (an Open Compute Project format) gives each block of 32 values a power-of-two E8M0 scale, about 4.25 bits per value; NVIDIA's NVFP4 gives each block of 16 values an FP8 E4M3 scale plus one FP32 scale per tensor, about 4.5 bits per value, and is natively supported by Blackwell GPUs.
+
 ### FP8
 
 An 8-bit floating-point format. E4M3 (4 exponent bits, 3 mantissa bits, maximum 448) is used for weights and activations; E5M2 (maximum 57,344) trades precision for range. Recent GPUs multiply FP8 natively at twice the bf16 rate. Tensors need a scale to fit the format's narrow range.
@@ -81,6 +97,10 @@ The rate of requests (or tokens) that met their latency objectives, such as TTFT
 
 Quantization with one scale (and possibly zero point) per group of consecutive weights, typically 32 to 128, instead of per row or per tensor. Smaller groups confine the damage of large values and cost extra bits for the scales: an fp16 scale per 128 weights adds 0.125 bits per weight.
 
+### Grouped-query attention
+
+Attention in which several query heads share one key head and one value head (GQA). It shrinks the KV cache by the ratio of query heads to KV heads, for example 4× in Llama 3 8B (32 to 8). Multi-query attention (MQA) is the extreme case with a single KV head.
+
 ### Kernel fusion
 
 Combining several operations into one GPU kernel so intermediate results stay in registers or shared memory instead of being written to and read back from main memory. It mainly speeds up memory-bound chains such as residual add plus normalization.
@@ -92,6 +112,10 @@ Stored key and value tensors from earlier tokens, kept per layer, so each new to
 ### Little's law
 
 In a stable system, the average number of items inside equals the arrival rate times the average time each spends inside (L = λW). It holds regardless of distributions and is a quick consistency check for load-test results.
+
+### LoRA
+
+Low-rank adaptation: fine-tuning that freezes the base weights and learns, for a chosen matrix W, two small matrices A (r × d_in) and B (d_out × r) whose product is added to W, with rank r of about 8–64. An adapter adds r × (d_in + d_out) parameters per adapted matrix, so one server can keep many adapters next to one base model and batch requests for different adapters together.
 
 ### Memory bandwidth
 
@@ -106,6 +130,10 @@ Combining the memory accesses of a warp's 32 threads into as few 32-byte sectors
 ### Mixture of experts
 
 A model whose MLP layers are replaced by several "expert" MLPs, of which a router picks a few (top-k) for each token. Each token does the FLOPs of the active experts only, but all experts must be stored, and a large batch touches most of them.
+
+### Multi-head latent attention
+
+DeepSeek's attention variant (MLA) that caches one compressed latent vector per token and layer, plus a small rotary-position part, instead of full per-head keys and values; the heads' keys and values are reconstructed from the latent. DeepSeek-V3 caches 512 + 64 = 576 values per layer per token, about 68.6 KiB per token in bf16 over its 61 layers.
 
 ### Occupancy
 
@@ -148,6 +176,10 @@ Storing numbers in a format with fewer bits (for example int8, int4 or FP8) by d
 A chart and a bound: attainable performance is the minimum of peak compute and memory
 bandwidth multiplied by arithmetic intensity. It tells you whether a kernel is compute-bound or
 memory-bound and how far it is from the best possible speed.
+
+### RoPE
+
+Rotary position embedding: positions are encoded by rotating pairs of query and key dimensions by an angle proportional to the token's position, so the score between two tokens depends on their distance. Context-extension methods rescale those rotation frequencies to reach longer contexts than the model was trained on.
 
 ### SIMD
 

@@ -107,3 +107,4 @@ Every P5 requirement except a GPU number can be met on a laptop, and none of it 
 - Never turn a CPU number into a GPU capacity claim; the report keeps the two kinds of evidence in
   separate tables.
 - [ ] `DESIGN.md` covers goals, non-goals, architecture, scheduling and memory policy, failure modes, metrics and alternatives considered.
+- [ ] Someone else reviewed `DESIGN.md` (your study buddy on Day 154), and its "Review" section lists their comments with your response to each; you reviewed theirs in return.

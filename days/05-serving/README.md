@@ -63,7 +63,7 @@ Project: [P5 · A streaming LLM serving engine](../../projects/P5-serving-engine
 | [Day 149](day-149.md) | Benchmarking vLLM | 90 min |  |
 | [Day 150](day-150.md) | Benchmarking llama.cpp server | 90 min |  |
 | [Day 151](day-151.md) | An apples-to-apples comparison | 90 min |  |
-| [Day 152](day-152.md) | Flex day 11 | 90 min |  |
+| [Day 152](day-152.md) | Flex day 11 and an open-source issue | 90 min |  |
 | [Day 153](day-153.md) | P5 milestone 4: comparison report and engine design doc | 210 min | [P5](../../projects/P5-serving-engine.md) |
 | [Day 154](day-154.md) | Review 22 and phase 5 retrospective | 180 min | [P5](../../projects/P5-serving-engine.md) |
 

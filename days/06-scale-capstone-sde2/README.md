@@ -41,7 +41,7 @@ Project: [P6 · Capstone](../../projects/P6-capstone.md). Optional side track:
 | [Day 163](day-163.md) | Capstone parameter sweep | 90 min | [P6](../../projects/P6-capstone.md) |
 | [Day 164](day-164.md) | Capstone integration into the engine | 90 min | [P6](../../projects/P6-capstone.md) |
 | [Day 165](day-165.md) | Capstone under load | 90 min | [P6](../../projects/P6-capstone.md) |
-| [Day 166](day-166.md) | Flex day 12 | 90 min |  |
+| [Day 166](day-166.md) | Flex day 12 and an open-source pull request | 90 min |  |
 | [Day 167](day-167.md) | P6 milestone 2: ablations and final experiments | 210 min | [P6](../../projects/P6-capstone.md) |
 | [Day 168](day-168.md) | Review 24 and a coding drill | 180 min | [P6](../../projects/P6-capstone.md) |
 

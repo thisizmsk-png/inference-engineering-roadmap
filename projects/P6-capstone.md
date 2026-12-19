@@ -138,3 +138,5 @@ Used on Days 172, 177 and 179. Score each row 1–4 with one sentence of evidenc
 - [ ] The Day 171 game day has a table of TTFT p99, error rate and free KV blocks before, during and after the incident; a canary stop threshold written down before it started; the rollback taken; and recovery to within the baseline's spread.
 - [ ] If the engine shares a prefix cache, a test shows two tenants never share cache blocks.
 - [ ] A reviewer (a study partner, or you a week later from a fresh clone) replayed the game day from the runbook alone and recorded the result.
+- [ ] The capstone's integration was submitted as a pull request to your own repository and reviewed by your study buddy (Day 170), with every comment answered; you reviewed theirs.
+- [ ] One scoped open-source contribution to vLLM, SGLang or llama.cpp (Days 152 and 166): a pull request, or a reproduction, bisect result or benchmark posted on an issue, linked from `p6/README.md` whatever its review outcome.

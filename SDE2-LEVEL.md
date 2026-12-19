@@ -77,8 +77,10 @@ runbooks and postmortems (Day 171).
 | Learns from others | Raises others: explains clearly, writes docs others learn from, reviews code constructively |
 
 In this course: every phase retrospective asks you to write a short explainer for an engineer
-one phase behind you; the capstone write-up is written for a public audience; Day 170 is
-about reviewing someone else's design.
+one phase behind you; the capstone write-up is written for a public audience; you and a study
+buddy review each other's P5 design doc (Day 154) and P6 capstone pull request (Day 170); and you
+make one scoped contribution to an open-source inference engine (Days 152 and 166), where
+maintainers you do not know review your work.
 
 ## How the milestones map to the dimensions
 
@@ -90,6 +92,9 @@ about reviewing someone else's design.
 | P4 kernel report | 125 | | | x | | x | x | | |
 | P5 engine, comparison and design doc | 153 | x | x | x | x | x | x | x | |
 | P6 capstone design doc and review | 159, 161 | x | x | x | x | | | | x |
+| Peer review of P5 design doc | 154 | | | | x | | | | x |
+| Open-source contribution (issue reproduction, benchmark or fix) | 152, 166 | x | x | x | | x | x | | x |
+| Peer review of P6 pull request | 170 | | | | x | | | | x |
 | Runbook and postmortem | 171 | | | x | | | x | x | |
 | Capstone write-up and demo | 169, 174 | x | | x | | x | | | x |
 | Mock interview loop | 179 | x | x | | x | x | x | | |
@@ -111,7 +116,7 @@ them across the six checkpoints.
 A rating counts only with evidence of the right kind. Label each piece of evidence
 **simulation** (a mock or tiny model, a simulator, a cost model), **real model** (real weights
 on a CPU) or **GPU** (measured on accelerator hardware), and do not let one stand in for
-another. Three dimensions need more than a self-rating at Day 180:
+another. Four dimensions need more than a self-rating at Day 180:
 
 - **Operational excellence 3 or above** needs the Day 171 game day: a before, during and after
   table of TTFT p99, error rate and free KV blocks, a canary stop threshold written down before
@@ -120,6 +125,9 @@ another. Three dimensions need more than a self-rating at Day 180:
   clone, to have replayed that game day from your runbook alone and recorded the outcome.
 - **Design 3 or above** needs the capstone's tenant-isolation test if your engine shares a
   prefix cache, because a shared cache is a security boundary as well as a speed-up.
+- **Mentoring and communication 3 or above** needs written reviews given and received: your
+  review of a peer's design doc or pull request, their review of yours with your responses, and
+  the link to your open-source pull request or issue comment, whatever its outcome.
 
 Passing this gate means you practised these behaviours on your own systems. It is preparation
 for production experience, not proof of it: an interviewer will still ask what you shipped,
