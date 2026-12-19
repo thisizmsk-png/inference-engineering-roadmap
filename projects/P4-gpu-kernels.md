@@ -93,7 +93,7 @@ and the report.
 - [ ] The Triton tests pass on the GPU and under `TRITON_INTERPRET=1` with small shapes.
 - [ ] SAXPY reaches at least 70% of the datasheet memory bandwidth, and the report explains the gap.
 - [ ] The roofline chart places SAXPY, softmax, transpose, matmul and attention, with achieved numbers.
-- [ ] The report includes one Nsight Systems timeline and one Nsight Compute analysis with conclusions.
+- [ ] The report includes one Nsight Systems timeline and one Nsight Compute analysis with conclusions. If `ncu` fails with `ERR_NVGPUCTRPERM` (no counter access, common on container instances; check it in Day 94's pre-flight), use [Day 114](../days/04-gpu-kernels/day-114.md)'s fallback instead: the Nsight Systems timeline plus a roofline placed from CUDA-event timings, registers from `nvcc -Xptxas -v`, occupancy from the occupancy API and bank conflicts from `gpu_sim.py`, labelled "derived, not profiled".
 - [ ] GPT-2 decode on a GPU uses at least two of your kernels, with tokens per second before and after.
 
 ## CPU-only path
@@ -104,7 +104,7 @@ table.
 
 | GPU criterion | CPU alternate | Label |
 |---|---|---|
-| `kernels.cu` prints PASS on your GPU | The Triton versions of the same kernels pass under `TRITON_INTERPRET=1`, including odd shapes and one injected bug that the tests catch | measured (CPU) |
+| `kernels.cu` prints PASS on your GPU | The Triton versions of the same kernels pass under `TRITON_INTERPRET=1`, including odd shapes and one injected bug that the tests catch. Triton publishes Linux wheels only, so on macOS run the interpreter in a Linux container or a free Colab CPU runtime | measured (CPU) |
 | SAXPY at 70% of datasheet bandwidth | Bytes moved per kernel from the access pattern, divided by the datasheet bandwidth of a named GPU, with `gpu_sim.py`'s coalescing count showing which pattern wastes transactions | estimated |
 | Roofline with achieved numbers | The same chart with each kernel's arithmetic intensity and its *predicted* position for a named GPU, and your CPU's measured roofline from P1 beside it | estimated, and measured (CPU) for P1 |
 | One Nsight Systems timeline and one Nsight Compute analysis | A PyTorch profiler trace of your GPT-2 decode on CPU ([`torch.profiler`](https://docs.pytorch.org/docs/stable/profiler.html), accessed 2026-12-18, with `export_chrome_trace`, opened in [Perfetto](https://ui.perfetto.dev/), accessed 2026-12-18), with the same questions answered: where the time goes, and what is launch or framework overhead | measured (CPU) |

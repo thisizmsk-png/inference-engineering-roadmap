@@ -20,6 +20,8 @@ what comes back through the block table is what was written (a mock that can exp
 - preemption: if a running sequence needs a block and none is free, the scheduler frees a
   victim's blocks and re-queues it (recompute later).
 """
+import hashlib
+
 from collections import OrderedDict
 
 
@@ -82,7 +84,9 @@ class BlockManager:
     # ---------------------------------------------------------------- sequences
     @staticmethod
     def _chain_hash(parent, toks):
-        return hash((parent, tuple(toks)))
+        # SHA-256 over (parent, tokens): Python's hash() is 64-bit, so a collision could serve
+        # another prefix's KV. repr() is stable for the ints, tuples and strings used here.
+        return hashlib.sha256(repr((parent, tuple(toks))).encode()).hexdigest()
 
     def add_sequence(self, sid, prompt, namespace=None):
         """Reserve blocks for a prompt. Returns the number of leading prompt tokens whose KV is

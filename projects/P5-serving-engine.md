@@ -87,7 +87,7 @@ same workload and SLO, with a written explanation of every large difference, and
 ## Acceptance criteria
 
 - [ ] The engine runs with at least two backends behind one interface, one of them a deterministic model with logits over the whole context, and every end-to-end test passes with both.
-- [ ] `POST /generate` streams tokens over SSE, and identical prompts give identical tokens whether alone or in a batch of 16.
+- [ ] `POST /generate` streams tokens over SSE, and identical prompts give identical tokens whether alone or in a batch of 16: exactly with the mock or tiny deterministic backend; with a real batched model, logits within a stated tolerance and greedy tokens equal except at documented near-ties, because the reduction order changes with batch shape ([Thinking Machines, "Defeating Nondeterminism in LLM Inference"](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/), accessed 2026-12-18).
 - [ ] Under KV-memory pressure the engine preempts and recomputes, and outputs are unchanged.
 - [ ] A shared prompt prefix is served from the prefix cache (visible in `/metrics`), and chunked prefill bounds the decode stall caused by a long prompt.
 - [ ] A test shows that two tenants sending the same prompt never share prefix-cache blocks, including blocks filled by generated tokens, while one tenant's repeat still hits.

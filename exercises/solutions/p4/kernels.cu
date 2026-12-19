@@ -353,18 +353,18 @@ __global__ void softmax_rows(const float* __restrict__ x, float* __restrict__ y,
     for (int c = threadIdx.x; c < cols; c += blockDim.x) o[c] = __expf(r[c] - m) * inv;
 }
 
-static bool run_softmax() {
-    printf("softmax over rows (minimum traffic 8 bytes per element; this kernel reads twice)\n");
-    const int rows = 4096, cols = 4096;
+static bool run_softmax_shape(int rows, int cols, bool timed) {
     auto h = randv((size_t)rows * cols, 5, -10.f, 10.f);
     float* x = to_device(h);
     float* y;
     CK(cudaMalloc(&y, h.size() * 4));
-    float ms = bench_ms([&] { softmax_rows<<<rows, 256>>>(x, y, cols); });
-    report("online softmax, 1 block/row", ms, 8.0 * rows * cols);
+    CK(cudaMemset(y, 0xFF, h.size() * 4));  // NaN: an unwritten entry fails the check
+    if (timed) report("online softmax, 1 block/row", bench_ms([&] { softmax_rows<<<rows, 256>>>(x, y, cols); }), 8.0 * rows * cols);
+    else { softmax_rows<<<rows, 256>>>(x, y, cols); CK(cudaGetLastError()); CK(cudaDeviceSynchronize()); }
     auto o = to_host(y, h.size());
     double err = 0;
-    for (int r = 0; r < rows; r += 31) {
+    int step = rows > 64 ? 31 : 1;  // the big shape samples rows; small shapes check every row
+    for (int r = 0; r < rows; r += step) {
         const float* in = &h[(size_t)r * cols];
         double m = *std::max_element(in, in + cols), s = 0;
         for (int c = 0; c < cols; ++c) s += std::exp(in[c] - m);
@@ -372,7 +372,17 @@ static bool run_softmax() {
     }
     CK(cudaFree(x));
     CK(cudaFree(y));
-    return check("softmax vs CPU double (sampled rows)", err, 1e-6);
+    char what[96];
+    snprintf(what, sizeof what, "softmax %d x %d vs CPU double", rows, cols);
+    return check(what, err, 1e-6);
+}
+
+static bool run_softmax() {
+    printf("softmax over rows (minimum traffic 8 bytes per element; this kernel reads twice)\n");
+    bool ok = run_softmax_shape(4096, 4096, true);
+    // widths that are 1, smaller than a warp, not a power of two, and one past a power of two
+    for (int cols : {1, 31, 1000, 4097}) ok &= run_softmax_shape(64, cols, false);
+    return ok;
 }
 
 // ------------------------------------------------------------------ matmul (Days 106-109)
