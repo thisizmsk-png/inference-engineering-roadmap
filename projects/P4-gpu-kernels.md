@@ -95,3 +95,20 @@ and the report.
 - [ ] The roofline chart places SAXPY, softmax, transpose, matmul and attention, with achieved numbers.
 - [ ] The report includes one Nsight Systems timeline and one Nsight Compute analysis with conclusions.
 - [ ] GPT-2 decode on a GPU uses at least two of your kernels, with tokens per second before and after.
+
+## CPU-only path
+
+Without GPU time, meet each criterion above with its CPU alternate instead. Label every result
+**measured (GPU)**, **measured (CPU)** or **estimated**, and keep estimated numbers in their own
+table.
+
+| GPU criterion | CPU alternate | Label |
+|---|---|---|
+| `kernels.cu` prints PASS on your GPU | The Triton versions of the same kernels pass under `TRITON_INTERPRET=1`, including odd shapes and one injected bug that the tests catch | measured (CPU) |
+| SAXPY at 70% of datasheet bandwidth | Bytes moved per kernel from the access pattern, divided by the datasheet bandwidth of a named GPU, with `gpu_sim.py`'s coalescing count showing which pattern wastes transactions | estimated |
+| Roofline with achieved numbers | The same chart with each kernel's arithmetic intensity and its *predicted* position for a named GPU, and your CPU's measured roofline from P1 beside it | estimated, and measured (CPU) for P1 |
+| One Nsight Systems timeline and one Nsight Compute analysis | A PyTorch profiler trace of your GPT-2 decode on CPU ([`torch.profiler`](https://docs.pytorch.org/docs/stable/profiler.html), accessed 2026-12-18, with `export_chrome_trace`, opened in [Perfetto](https://ui.perfetto.dev/), accessed 2026-12-18), with the same questions answered: where the time goes, and what is launch or framework overhead | measured (CPU) |
+| GPT-2 decode uses two of your kernels, tokens per second before and after | Two of your kernels called from GPT-2 decode on CPU through the interpreter (or the tested [split-K attention](../exercises/solutions/p4/split_k_attention.py) and your softmax), producing identical greedy tokens; the speed-up is the traffic model's estimate, not a measurement | measured (CPU) for correctness, estimated for speed |
+
+The rubric's Performance row tops out at 3 on this path, because a level-4 profile-driven
+improvement needs hardware counters. Every other row can reach 4.

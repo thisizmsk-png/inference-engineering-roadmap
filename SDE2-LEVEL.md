@@ -108,6 +108,23 @@ SDE-2 level, for the purposes of this course, is a 3 on every dimension with evi
 4 on at least two. Keep the ratings in `ie-lab/notes/sde2-self-assessment.md` and compare
 them across the six checkpoints.
 
+A rating counts only with evidence of the right kind. Label each piece of evidence
+**simulation** (a mock or tiny model, a simulator, a cost model), **real model** (real weights
+on a CPU) or **GPU** (measured on accelerator hardware), and do not let one stand in for
+another. Three dimensions need more than a self-rating at Day 180:
+
+- **Operational excellence 3 or above** needs the Day 171 game day: a before, during and after
+  table of TTFT p99, error rate and free KV blocks, a canary stop threshold written down before
+  the rollout, the rollback, and recovery to within the baseline's spread.
+- **Ownership 3 or above** needs a reviewer, a study partner or you a week later from a fresh
+  clone, to have replayed that game day from your runbook alone and recorded the outcome.
+- **Design 3 or above** needs the capstone's tenant-isolation test if your engine shares a
+  prefix cache, because a shared cache is a security boundary as well as a speed-up.
+
+Passing this gate means you practised these behaviours on your own systems. It is preparation
+for production experience, not proof of it: an interviewer will still ask what you shipped,
+to whom, and what happened when it broke.
+
 ## What this page is not
 
 It is not any company's official leveling guide. It condenses common expectations for
