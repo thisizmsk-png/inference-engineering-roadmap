@@ -5,6 +5,13 @@ up a fork, a two-minute daily log, and a shared page where you can see each othe
 progress. Everything runs offline with Node and needs nothing installed beyond Node 18 or
 newer.
 
+**You will need a reviewer.** Two days near the end depend on another person: on Day 154
+someone reviews your P5 design doc, and on Day 170 someone reviews your capstone pull
+request. Each takes them about an hour. Full P5 and P6 credit needs that review (see
+[Peer reviews](#peer-reviews-days-154-and-170)). The reviewer does not have to take the course; a
+colleague or mentor who reads code works. Arrange one when you start, not in week 22.
+Without one, you can still finish, but those two projects count as provisionally complete.
+
 ## 1. Privacy first
 
 Read this before you log anything. **A public fork makes your log public.** Everything you
@@ -160,19 +167,32 @@ The page is rebuilt from the folders every time, so either side's version is fin
 ### Peer reviews (Days 154 and 170)
 
 Two days in the course ask you to review your buddy's work and have yours reviewed. P5,
-P6 and the [SDE-2 bar](SDE2-LEVEL.md) count these reviews.
+P6 and the [SDE-2 bar](SDE2-LEVEL.md) count these reviews. Your code lives in your lab
+repository, `ie-lab/`, not in your fork of this course, so that is where the reviews happen.
 
-- **Day 154:** send your buddy a link to your P5 `DESIGN.md` and review theirs.
-- **Day 170:** open your capstone integration as a pull request in your own fork. Add
-  your buddy as a reviewer, or send them the link, and review their pull request.
+- **Day 154:** send your buddy a link to your P5 `DESIGN.md` in your `ie-lab` repository
+  and review theirs.
+- **Day 170:** open your capstone integration as a pull request in your `ie-lab` repository,
+  from a feature branch into its main branch. Add your buddy as a reviewer, or make the
+  repository readable and send the link, then review their pull request.
 
 Each review is at least five written comments against
 [P6's design-review checklist](projects/P6-capstone.md#design-review-checklist). Answer
-every comment, then copy the thread with your answers into that project's `DESIGN.md`.
+every comment, then copy the thread with your answers into the "Review" section of that
+project's `DESIGN.md`.
+
+**Record the review status.** Put one line at the top of that "Review" section:
+
+- `Review status: peer-verified by @handle on YYYY-MM-DD` when someone else reviewed it.
+- `Review status: provisional (solo) on YYYY-MM-DD` when you used the solo fallback.
 
 **No buddy yet?** Ask on your fork's buddy page, or open an issue in the course repository
-saying which day you are on. Until someone answers, follow the fallback in
-[Day 154, step 6](days/05-serving/day-154.md#steps).
+saying which day you are on. Until someone answers, follow the solo fallback in
+[Day 154, step 6](days/05-serving/day-154.md#steps) or Day 170, step 2. The fallback is
+good practice, but it is not a review of your work: it completes the day provisionally,
+not the peer-review criterion. Once a reviewer reads your doc or pull request, even weeks later,
+answer their comments and change the line to peer-verified. Log the day as usual either
+way; the tracker counts days, not review status.
 
 ## 6. One fork each: seeing your friend's log
 
