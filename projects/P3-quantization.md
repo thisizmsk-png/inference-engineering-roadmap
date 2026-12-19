@@ -48,9 +48,11 @@ solved sizing problems.
 
 ## Milestone 2
 
-**Day 76 · INT8 GEMV in your C++ engine.** A weight-only INT8 GEMV with per-row scales,
-benchmarked against FP32 across thread counts, then INT8 weights in every linear layer of your
-engine with ms per token and greedy agreement with FP32.
+**Days 76 and 82 · INT8 GEMV in your C++ engine.** Day 76: a weight-only INT8 GEMV with per-row
+scales, benchmarked against FP32 across thread counts, then INT8 weights in the MLP layers of your
+engine with ms per token and greedy agreement with FP32. Day 82 (a protected slot on the flex
+day): the remaining linear layers (the attention projections and the output head), then ms per
+token and greedy agreement for the fully INT8 engine.
 
 ## Milestone 3
 

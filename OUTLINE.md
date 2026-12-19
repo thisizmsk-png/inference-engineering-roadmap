@@ -203,7 +203,7 @@ bytes, and it teaches you to treat quality as a measured quantity.
 75 INT4 group quantization and packing · 76 *P3: INT8 GEMV in your C++ engine* · 77 *Review 11*
 
 **Week 12.** 78 GPTQ and AWQ: the ideas · 79 FP8 formats and simulated FP8 · 80 KV cache
-quantization · 81 Evaluating quality without fooling yourself · 82 *Flex 6* · 83 *P3:
+quantization · 81 Evaluating quality without fooling yourself · 82 *Flex 6 (finishes P3 milestone 2)* · 83 *P3:
 llama.cpp quantization sweep* · 84 *Review 12*
 
 **Week 13.** 85 Online softmax · 86 Tiled attention on the CPU · 87 The speed–quality frontier ·
@@ -306,7 +306,7 @@ rubrics live in [projects/](projects/).
 |---|---|---|---|
 | P1 · CPU matmul and roofline harness | A C++ benchmark harness: naive, blocked, threaded and register-blocked matmul, plus GEMV, with GFLOP/s, GB/s, perf counters and a roofline chart | 6, 13, 20, 27 | P2's C++ kernels; the measurement protocol for everything |
 | P2 · Transformer from scratch with a KV cache | GPT-2 small in PyTorch that matches the reference logits, with a KV cache and batching; then a C++ port that uses P1's kernels, `mmap`ed weights and threads | 41, 48, 55, 62 | P3's experiments; P5's model |
-| P3 · Quantization experiments | An inference calculator, INT8/INT4 weight quantization and KV quantization with a perplexity harness, an INT8 GEMV in the C++ engine, a llama.cpp sweep and a speed–quality frontier | 69, 76, 83, 90 | P4's quantized kernel; P5's capacity math |
+| P3 · Quantization experiments | An inference calculator, INT8/INT4 weight quantization and KV quantization with a perplexity harness, an INT8 GEMV in the C++ engine, a llama.cpp sweep and a speed–quality frontier | 69, 76 and 82, 83, 90 | P4's quantized kernel; P5's capacity math |
 | P4 · GPU kernels | Vector add, fused softmax, tiled matmul and a flash-attention forward in Triton and/or CUDA, profiled with Nsight, integrated into the GPT-2 model; CPU fallback path throughout | 97, 104, 111, 118, 125 | P5's attention and paged gather |
 | P5 · Mini serving engine | A streaming HTTP server behind a model backend interface (a timing mock and a tiny deterministic model with real logits, then your GPT-2), with continuous batching, a paged KV cache, per-tenant prefix caching, chunked prefill, metrics and a load-test suite, benchmarked against vLLM and llama.cpp; design doc peer-reviewed | 132, 139, 146, 153 | P6's platform |
 | P6 · Capstone | Option A: speculative decoding in your engine. Option B: tensor-parallel or disaggregated inference. Option C: an AWS Neuron NKI kernel. A simulation path and a real-model path, graded separately. Each with a design doc, measurement protocol, peer-reviewed pull request, measured game day, write-up, and one open-source contribution | 159–174 | Your portfolio and interviews |

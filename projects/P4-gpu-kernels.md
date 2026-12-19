@@ -98,14 +98,18 @@ and the report.
 
 ## CPU-only path
 
-Without GPU time, meet each criterion above with its CPU alternate instead. Label every result
-**measured (GPU)**, **measured (CPU)** or **estimated**, and keep estimated numbers in their own
-table.
+Without GPU time, meet each criterion above with its CPU alternate instead; the table has one row
+per criterion, in the same order. Credit earned this way is **alternate credit**: in the progress
+app tick *Met on the CPU-only path* as well, so it shows as a CPU alternate, never as a GPU result.
+Label every number with a [result label](../NOTATION.md#result-labels), **measured (CPU)**,
+**estimated** or **not measured**, and keep estimated numbers in their own table. The four daily
+minimums that need a GPU (Days 97, 104, 114 and 115) give the same kind of substitute.
 
 | GPU criterion | CPU alternate | Label |
 |---|---|---|
-| `kernels.cu` prints PASS on your GPU | The Triton versions of the same kernels pass under `TRITON_INTERPRET=1`, including odd shapes and one injected bug that the tests catch. Triton publishes Linux wheels only, so on macOS run the interpreter in a Linux container or a free Colab CPU runtime | measured (CPU) |
-| SAXPY at 70% of datasheet bandwidth | Bytes moved per kernel from the access pattern, divided by the datasheet bandwidth of a named GPU, with `gpu_sim.py`'s coalescing count showing which pattern wastes transactions | estimated |
+| `kernels.cu` builds and prints PASS on your GPU | `kernels.cu` compiles where `nvcc` is available (it needs no GPU), and the Triton version of each kernel passes under `TRITON_INTERPRET=1` on the same checks, including odd shapes and one injected bug the tests catch. Triton publishes Linux wheels only, so on macOS run the interpreter in a Linux container or a free Colab CPU runtime | measured (CPU) for correctness |
+| Triton tests pass on the GPU and under the interpreter | The interpreter half alone, with small shapes; record the GPU half as not measured, with the reason | measured (CPU); GPU half not measured |
+| SAXPY at 70% of datasheet bandwidth, gap explained | Your P1 `triad` bandwidth as a fraction of your CPU's datasheet memory bandwidth, with the gap explained; plus SAXPY's predicted time on a named GPU, 12 bytes per element divided by its datasheet bandwidth, with `gpu_sim.py`'s sector count showing which access pattern wastes transactions | measured (CPU) for triad, estimated for the GPU |
 | Roofline with achieved numbers | The same chart with each kernel's arithmetic intensity and its *predicted* position for a named GPU, and your CPU's measured roofline from P1 beside it | estimated, and measured (CPU) for P1 |
 | One Nsight Systems timeline and one Nsight Compute analysis | A PyTorch profiler trace of your GPT-2 decode on CPU ([`torch.profiler`](https://docs.pytorch.org/docs/stable/profiler.html), accessed 2026-12-18, with `export_chrome_trace`, opened in [Perfetto](https://ui.perfetto.dev/), accessed 2026-12-18), with the same questions answered: where the time goes, and what is launch or framework overhead | measured (CPU) |
 | GPT-2 decode uses two of your kernels, tokens per second before and after | Two of your kernels called from GPT-2 decode on CPU through the interpreter (or the tested [split-K attention](../exercises/solutions/p4/split_k_attention.py) and your softmax), producing identical greedy tokens; the speed-up is the traffic model's estimate, not a measurement | measured (CPU) for correctness, estimated for speed |
