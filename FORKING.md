@@ -70,7 +70,7 @@ It first repeats the privacy note from section 1. Then it asks for:
 - the fixed time and place you will study, and a cue ("After I pour my coffee, I study")
 - whether to share that habit and your blockers. The default answer is no.
 
-Day R1 asks you to pick a time and place; writing them down makes the habit stick. A small
+Pick the time and place here, before Day R1, as [HABIT-TRACKER.md](HABIT-TRACKER.md) suggests; writing them down makes the habit stick. A small
 `logs/.me` file, which git ignores, remembers who this clone logs as.
 
 ## 4. The daily ritual

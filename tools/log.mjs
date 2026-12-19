@@ -766,7 +766,7 @@ async function initLearner(args, logsDir, today, ask, root = DEFAULT_ROOT) {
   let shareHabit = args['share-habit'] ? true : args['no-share'] ? false : prev.habit;
   let shareText = args['share-text'] ? true : args['no-share'] ? false : prev.text;
   if (ask) {
-    console.log('\nThe ramp-up asks you to fix one time and one place for study. Write them down here.');
+    console.log('\nPick one fixed time and one place for study before Day R1 (see HABIT-TRACKER.md). Write them down here.');
     start = await ask('Start date (your first course day)', start);
     rampUp = !/^n/i.test(await ask('Doing the ten ramp-up days R1-R10 first? (y/n)', rampUp ? 'y' : 'n'));
     time = await ask('Fixed study time, e.g. 06:30', time);
