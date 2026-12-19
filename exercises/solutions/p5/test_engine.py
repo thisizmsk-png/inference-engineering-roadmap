@@ -10,6 +10,7 @@ import json
 import unittest
 
 import engine as E
+from backend import TinyLM
 from block_manager import BlockManager, OutOfBlocks
 
 TIMEOUT = 5.0
@@ -160,3 +161,69 @@ class EngineTest(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TinyBackendTest(unittest.IsolatedAsyncioTestCase):
+    start, _stop = EngineTest.start, staticmethod(EngineTest._stop)
+    """With real logits over the whole context, batching, prefix caching and preemption must
+    still give exactly the tokens of a plain greedy loop over the model."""
+
+    async def test_tiny_backend_matches_greedy_reference_under_pressure(self):
+        lm = TinyLM()
+        prompts = [words(6), words(6), words(9, "x"), words(3, "y")]
+        refs = []
+        for p in prompts:
+            ctx = list(E.Request(p, 1).prompt)
+            out = []
+            for _ in range(10):
+                t = lm.next_token(ctx)
+                out.append(t)
+                ctx.append(t)
+            refs.append(out)
+        # 12 blocks of 4 slots cannot hold all four sequences at full length: forces preemption
+        eng, _ = await self.start(num_blocks=12, block_size=4, backend=TinyLM())
+        reqs = [E.Request(p, 10) for p in prompts]
+        for r in reqs:
+            self.assertEqual(eng.submit(r), "ok")
+        outs = await asyncio.gather(*(collect(r) for r in reqs))
+        self.assertEqual(outs, refs)
+        self.assertGreater(eng.m["preemptions_total"], 0)
+        self.assertEqual(eng.bm.num_free(), 12)      # every block free or evictable again
+        eng.bm.check_invariants()
+
+    async def test_prefix_cache_is_isolated_per_tenant(self):
+        eng, _ = await self.start(num_blocks=64, block_size=4, backend=TinyLM())
+        prompt = words(12)
+
+        async def run(tenant):
+            before = eng.m["prefix_cache_hit_tokens_total"]
+            req = E.Request(prompt, 3, tenant=tenant)
+            self.assertEqual(eng.submit(req), "ok")
+            out = await collect(req)
+            return out, eng.m["prefix_cache_hit_tokens_total"] - before
+
+        a1, hits_a1 = await run("tenant-a")
+        b1, hits_b1 = await run("tenant-b")
+        a2, hits_a2 = await run("tenant-a")
+        self.assertEqual(hits_a1, 0)
+        self.assertEqual(hits_b1, 0)        # same prompt, other tenant: no shared blocks
+        self.assertGreater(hits_a2, 0)      # same tenant: the cache still works
+        self.assertEqual(a1, b1)
+        self.assertEqual(a1, a2)
+        eng.bm.check_invariants()
+
+
+class NamespaceTest(unittest.TestCase):
+    def test_generated_blocks_stay_in_their_namespace(self):
+        """A prompt shorter than one block: the first full block is made of generated tokens and
+        must still be keyed by the namespace."""
+        bm = BlockManager(16, 4)
+        bm.add_sequence(1, [1, 2], namespace="a")
+        bm.append_token(1, 3)
+        bm.append_token(1, 4)
+        bm.computed(1, 4)
+        bm.free_sequence(1)
+        self.assertEqual(bm.add_sequence(2, [1, 2, 3, 4, 5], namespace="b"), 0)
+        self.assertEqual(bm.add_sequence(3, [1, 2, 3, 4, 5], namespace="a"), 4)
+        self.assertEqual(bm.add_sequence(4, [1, 2, 3, 4, 5]), 0)   # shared space is separate too
+        bm.check_invariants()

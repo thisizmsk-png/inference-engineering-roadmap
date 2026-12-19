@@ -44,6 +44,7 @@ class BlockManager:
         self.tables = {}                                  # seq id -> [block ids]
         self.tokens = {}                                  # seq id -> token list
         self.hashes = {}                                  # seq id -> chain hash per full block
+        self.roots = {}                                   # seq id -> hash-chain root (namespace)
         self.done = {}                                    # seq id -> positions with KV computed
         self.prefix = enable_prefix_cache
         self.hits = self.lookups = 0
@@ -83,11 +84,16 @@ class BlockManager:
     def _chain_hash(parent, toks):
         return hash((parent, tuple(toks)))
 
-    def add_sequence(self, sid, prompt):
+    def add_sequence(self, sid, prompt, namespace=None):
         """Reserve blocks for a prompt. Returns the number of leading prompt tokens whose KV is
-        already in published cache blocks (prefill can skip them)."""
+        already in published cache blocks (prefill can skip them).
+
+        `namespace` (for example a tenant id) salts the root of the hash chain, so sequences in
+        different namespaces never share cache blocks: one tenant cannot learn from a faster
+        first token that another tenant sent the same prefix. None means one shared cache."""
         assert sid not in self.tables
-        table, hashes, parent, reused = [], [], None, 0
+        table, hashes, reused = [], [], 0
+        parent = None if namespace is None else ("namespace", namespace)
         n_full = len(prompt) // self.bs
         try:
             for i in range(n_full):
@@ -118,6 +124,7 @@ class BlockManager:
         self.tables[sid] = table
         self.tokens[sid] = list(prompt)
         self.hashes[sid] = hashes
+        self.roots[sid] = None if namespace is None else ("namespace", namespace)
         self.done[sid] = reused
         return reused
 
@@ -131,7 +138,7 @@ class BlockManager:
         toks.append(tok)
         if len(toks) % self.bs == 0:
             hs = self.hashes[sid]
-            parent = hs[-1] if hs else None
+            parent = hs[-1] if hs else self.roots[sid]
             hs.append(self._chain_hash(parent, toks[-self.bs:]))
 
     def computed(self, sid, n):
@@ -160,7 +167,7 @@ class BlockManager:
     def free_sequence(self, sid):
         for b in reversed(self.tables.pop(sid)):          # release tail first: keeps prefix blocks warm
             self._release(b)
-        for d in (self.tokens, self.hashes, self.done):
+        for d in (self.tokens, self.hashes, self.roots, self.done):
             del d[sid]
 
     def table(self, sid):

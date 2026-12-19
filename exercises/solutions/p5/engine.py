@@ -3,9 +3,10 @@
     python3 engine.py --port 8000              # then: python3 loadgen.py --url http://127.0.0.1:8000
     curl -N -d '{"prompt": "hello world", "max_tokens": 8}' http://127.0.0.1:8000/generate
 
-The "model" is a mock: tokens are produced deterministically from the prompt, and each
-iteration sleeps for the time a real GPU step would take (T0 + T1 * batch for decode, TP per
-prefill token). Everything else is real serving logic:
+The model sits behind the backend interface in backend.py (logits(context), next_token(context)).
+The default backend is a mock hash; `--backend tiny` uses TinyLM, a deterministic model with real
+logits over the whole context. Either way each iteration sleeps for the time a real GPU step would
+take (T0 + T1 * batch for decode, TP per prefill token). Everything else is real serving logic:
 
 - HTTP/1.1 with Server-Sent Events streaming (Day 130); POST /generate, and POST /v1/completions
   with OpenAI-style chunks so the same client can drive vLLM and llama.cpp's server (Day 151)
@@ -29,6 +30,7 @@ import json
 import time
 import zlib
 
+from backend import BACKENDS, MockBackend
 from block_manager import BlockManager, KVError, OutOfBlocks
 
 T0, T1, TP = 0.008, 0.0003, 0.00002     # seconds: per iteration, per running sequence, per prefill token
@@ -40,13 +42,13 @@ def tokenize(text):
 
 
 def mock_next_token(seq_tokens):
-    return zlib.crc32(str(seq_tokens[-4:]).encode()) % 50000 + 1   # never STOP_TOKEN by accident
+    return MockBackend().next_token(seq_tokens)   # kept for older callers
 
 
 class Request:
     _next = 0
 
-    def __init__(self, prompt, max_tokens, stop_after=None):
+    def __init__(self, prompt, max_tokens, stop_after=None, tenant=None):
         Request._next += 1
         self.id = Request._next
         if isinstance(prompt, list):        # token ids (OpenAI-style), used for exact lengths
@@ -54,6 +56,8 @@ class Request:
         else:
             self.prompt = tokenize(prompt)
         self.max_tokens = max_tokens
+        self.tenant = tenant                # prefix-cache namespace; set it from the authenticated
+                                            # caller, never from the request body
         self.stop_after = stop_after        # test hook: emit STOP_TOKEN after this many tokens
         self.out = []
         self.prefilled = 0                  # context tokens whose KV exists
@@ -66,7 +70,9 @@ class Request:
 
 
 class Engine:
-    def __init__(self, num_blocks=2048, block_size=16, max_batch=64, max_queue=256, prefill_chunk=512):
+    def __init__(self, num_blocks=2048, block_size=16, max_batch=64, max_queue=256, prefill_chunk=512,
+                 backend=None):
+        self.backend = backend or MockBackend()
         self.bm = BlockManager(num_blocks, block_size)
         self.max_batch, self.max_queue, self.chunk = max_batch, max_queue, prefill_chunk
         self.waiting, self.running = [], []
@@ -146,7 +152,7 @@ class Engine:
                 r = self.waiting[0]
                 ctx = r.prompt + r.out            # r.out is non-empty only after a preemption
                 try:
-                    hit = self.bm.add_sequence(r.id, ctx)
+                    hit = self.bm.add_sequence(r.id, ctx, namespace=r.tenant)
                 except OutOfBlocks:
                     if not self.running:          # nothing to wait for: it can never fit
                         self._fail(r, "does not fit in the KV cache")
@@ -185,7 +191,7 @@ class Engine:
                 except KVError as e:
                     self._fail(r, str(e))
                     continue
-                tok = mock_next_token(ctx)
+                tok = self.backend.next_token(ctx)
                 if r.stop_after is not None and len(r.out) >= r.stop_after:
                     tok = STOP_TOKEN
                 while True:
@@ -311,10 +317,12 @@ def main():
     ap.add_argument("--num-blocks", type=int, default=2048)
     ap.add_argument("--max-batch", type=int, default=64)
     ap.add_argument("--max-queue", type=int, default=256)
+    ap.add_argument("--backend", default="mock", choices=sorted(BACKENDS))
     a = ap.parse_args()
 
     async def go():
-        _, server, task = await serve(a.port, num_blocks=a.num_blocks, max_batch=a.max_batch, max_queue=a.max_queue)
+        _, server, task = await serve(a.port, num_blocks=a.num_blocks, max_batch=a.max_batch, max_queue=a.max_queue,
+                                      backend=BACKENDS[a.backend]())
         print("serving on http://127.0.0.1:%d (POST /generate, GET /metrics)" % a.port)
         async with server:
             await asyncio.gather(server.serve_forever(), task)

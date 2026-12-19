@@ -13,16 +13,21 @@ preemption and prefix caching, chunked prefill, cancellation, backpressure and m
 load-test it properly and compare it with vLLM and llama.cpp's server on the same workload. The
 Day 34 thread-pool lab was milestone 0: the queue, the workers and the latency measurement.
 
-The model sits behind a small interface (`prefill(chunk)`, `decode(batch)`), so you can develop
-and load-test with a mock whose step time follows the Phase 3 cost model, then plug in your GPT-2
-(PyTorch on CPU or GPU) for real tokens. Scheduling, memory and HTTP behaviour are the same
-either way.
+The model sits behind a small backend interface: `logits(context)` returns one score per
+vocabulary entry and `next_token(context)` picks the greedy token, where `context` is read back
+through the block table. Milestone 1 ships two backends: a timing mock whose step time follows the
+Phase 3 cost model, and a tiny deterministic model with real logits over the whole context (the
+reference's `TinyLM`), so a wrong KV block changes the output and every engine test means
+something on a laptop. Your GPT-2 (PyTorch on CPU or GPU) is a third backend behind the same two
+methods. Scheduling, memory and HTTP behaviour are the same for all of them.
 
 ## Spec
 
+- `p5-engine/backend.py`: the backend interface with the timing mock and the tiny deterministic
+  logits model; Phase 6 reuses it for speculative decoding.
 - `p5-engine/engine.py` (or another language): `POST /generate` with SSE streaming, `GET /metrics`,
-  `GET /health`; continuous batching; a block manager with reference counts, prefix caching and
-  preemption by recompute; a prefill token budget per iteration; stop conditions; cancellation on
+  `GET /health`; continuous batching; a block manager with reference counts, prefix caching keyed
+  per tenant, and preemption by recompute; a prefill token budget per iteration; stop conditions; cancellation on
   disconnect; a bounded queue that returns 429 when full.
 - `p5-engine/loadgen.py`: open-loop (Poisson) and closed-loop load, TTFT, TPOT and end-to-end
   percentiles, throughput and goodput against an SLO.
@@ -38,8 +43,9 @@ Python and tested (`python3 loadgen.py --selftest` starts the reference engine a
 ## Milestone 1
 
 **Day 132 · Engine v0 with streaming.** One request at a time (or static batches) over HTTP with
-SSE, the mock model and your GPT-2 behind one interface, a load generator, and TTFT and TPOT
-measured from the client.
+SSE, the backend interface with the timing mock and the tiny deterministic logits model behind it
+(your GPT-2 as a third backend when it is ready), a load generator, and TTFT and TPOT measured from
+the client.
 
 ## Milestone 2
 
@@ -80,9 +86,24 @@ same workload and SLO, with a written explanation of every large difference, and
 
 ## Acceptance criteria
 
+- [ ] The engine runs with at least two backends behind one interface, one of them a deterministic model with logits over the whole context, and every end-to-end test passes with both.
 - [ ] `POST /generate` streams tokens over SSE, and identical prompts give identical tokens whether alone or in a batch of 16.
 - [ ] Under KV-memory pressure the engine preempts and recomputes, and outputs are unchanged.
 - [ ] A shared prompt prefix is served from the prefix cache (visible in `/metrics`), and chunked prefill bounds the decode stall caused by a long prompt.
+- [ ] A test shows that two tenants sending the same prompt never share prefix-cache blocks, including blocks filled by generated tokens, while one tenant's repeat still hits.
 - [ ] A disconnected client's request is cancelled and its blocks freed; a full queue returns 429.
-- [ ] `results/` has open-loop latency percentiles against arrival rate for your engine, vLLM and llama.cpp's server, with the SLO and goodput.
+- [ ] `results/` has open-loop latency percentiles against arrival rate for your engine, vLLM and llama.cpp's server, with the SLO and goodput, and every row is labelled with its source: `measured (GPU)`, `measured (CPU)` or `not measured` with the reason.
+
+## CPU-only path
+
+Every P5 requirement except a GPU number can be met on a laptop, and none of it is graded lower:
+
+- Your engine with the timing mock or the tiny model is **measured (CPU)**: its scheduling, memory
+  and HTTP behaviour are real; only the step time is modelled, and the report says so.
+- llama.cpp's server runs on a CPU, so that comparison is **measured (CPU)** with a small model.
+- vLLM runs on its CPU backend ([Day 149](../days/05-serving/day-149.md)) and is labelled
+  **measured (CPU backend)**. If it will not run on your machine, record it as **not measured**
+  and compare your engine with llama.cpp only.
+- Never turn a CPU number into a GPU capacity claim; the report keeps the two kinds of evidence in
+  separate tables.
 - [ ] `DESIGN.md` covers goals, non-goals, architecture, scheduling and memory policy, failure modes, metrics and alternatives considered.
