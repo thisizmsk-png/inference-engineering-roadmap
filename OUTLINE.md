@@ -48,10 +48,15 @@ By Day 180 you can:
    time to first token, time per output token, throughput and tail latency.
 7. **Scale and accelerate.** Explain tensor, pipeline and expert parallelism, collective
    communication costs, disaggregated prefill and decode, and speculative decoding, and
-   deliver one of them as a measured capstone.
+   deliver one of them as a measured capstone. Size the 2026 frontier on paper: FP4 formats on
+   Blackwell, multi-head latent attention, long context, multi-LoRA serving and constrained
+   decoding, and plan a deployment (container, autoscaling signal, cold start, rollout).
 8. **Operate at SDE-2 level.** Write design docs and runbooks, own ambiguous problems end to
    end, debug performance regressions systematically, and pass an inference-focused interview
-   loop (system design, performance debugging, coding). See [SDE2-LEVEL.md](SDE2-LEVEL.md).
+   loop (system design, performance debugging, coding). Work under review: a study buddy
+   reviews your design doc and capstone pull request, you review theirs, and you make one
+   scoped contribution to an open-source inference engine. See [SDE2-LEVEL.md](SDE2-LEVEL.md).
+   The course is preparation for production experience, not proof of it.
 
 ## Time budget and weekly rhythm
 
@@ -98,9 +103,20 @@ portfolio at the end.
 | Phase | What you need | Cost |
 |---|---|---|
 | 0–3 | Any laptop or desktop. Linux (native, VM or WSL2) is best for `perf`; macOS works with noted fallbacks | none |
-| 4 | An NVIDIA GPU for about 15–25 hours in total, rented by the hour. Every GPU day has a CPU-only fallback (Triton interpreter mode, C++ simulation, cost models) | roughly $10–$40 |
-| 5 | CPU is enough for your own engine with a small model. A GPU for 4–8 hours to run vLLM well | roughly $5–$20 |
-| 6 | CPU is enough for the speculative-decoding and tensor-parallel simulations; optional GPU hours for scaling runs; optional AWS Neuron track | $0–$40 |
+| 4 | An NVIDIA GPU for about 25 hours, planned on Day 94 as sessions (five 3-hour project days and ten 1-hour measurement sessions, setup and teardown included), rented by the hour | roughly $15–$40 |
+| 5 | CPU is enough for your own engine with a small model and for llama.cpp's server. A GPU for 4–8 hours to run vLLM well, or vLLM's CPU backend | roughly $0–$20 |
+| 6 | CPU is enough for the capstone's simulation path (graded separately from the real-model path); optional GPU hours for real-model speed-ups; optional AWS Neuron track | $0–$40 |
+
+That is 25–40 GPU hours for the whole course. **Without any GPU** you can still finish every
+day and every project checklist through its CPU-only path (Triton's interpreter in a Linux
+container or Colab on macOS, traffic models, PyTorch's profiler on CPU, vLLM's CPU backend, the
+capstone simulation path), but some results change kind. Every number is labelled **measured
+(GPU)**, **measured (CPU)**, **estimated** or **simulation**, and no estimate or simulation is
+presented as a GPU measurement; see [README.md](README.md#hardware-and-cost),
+[P4's CPU-only path](projects/P4-gpu-kernels.md#cpu-only-path) and
+[P5's](projects/P5-serving-engine.md#cpu-only-path). If a rented instance blocks GPU
+performance counters, Day 94's pre-flight check catches it in the first five minutes and
+Day 114 gives the fallback.
 
 Prices are rough, taken from public on-demand price lists (an L4 or RTX 4090 class GPU for
 under $1 per hour, an A100 around $2 per hour, an H100 around $3–$4.50 per hour at the time
@@ -228,19 +244,22 @@ production engines, then measure it against two of them.
 
 **Week 19.** 127 The request lifecycle and serving metrics · 128 Load generation done right ·
 129 Queueing: Little's law and utilization · 130 Streaming over HTTP · 131 Static, dynamic
-and continuous batching · 132 *P5: engine v0 with streaming* · 133 *Review 19 and coding drill*
+and continuous batching · 132 *P5: engine v0 with streaming* · 133 *Review 19 and coding drill;
+frontier: multi-LoRA serving*
 
 **Week 20.** 134 A scheduler simulator · 135 Continuous batching in the engine · 136 The
 PagedAttention paper · 137 A block allocator · 138 *Flex 10* · 139 *P5: paged KV cache and
-preemption* · 140 *Review 20 and design drill*
+preemption* · 140 *Review 20 and design drill; frontier: FP4 and Blackwell*
 
 **Week 21.** 141 Prefix caching · 142 Chunked prefill · 143 Stop conditions and streaming
 detokenization · 144 Observability and SLOs · 145 Failure modes, cancellation and backpressure ·
-146 *P5: the load-test suite* · 147 *Review 21 and debugging drill*
+146 *P5: the load-test suite* · 147 *Review 21 and debugging drill; frontier: multi-head latent
+attention*
 
 **Week 22.** 148 A tour of vLLM's architecture · 149 Benchmarking vLLM · 150 Benchmarking
-llama.cpp server · 151 An apples-to-apples comparison · 152 *Flex 11* · 153 *P5: comparison
-report and engine design doc* · 154 *Review 22 and phase retrospective*
+llama.cpp server · 151 An apples-to-apples comparison · 152 *Flex 11 and an open-source issue* ·
+153 *P5: comparison report and engine design doc* · 154 *Review 22, phase retrospective and
+peer review of the design doc*
 
 ### Phase 6 · Scale, capstone and the SDE-2 transition (Days 155–180)
 
@@ -251,15 +270,21 @@ end with a design doc and a measurement protocol, and finish by rehearsing the i
 **Week 23.** 155 Collective communication and ring all-reduce · 156 Tensor parallelism by
 hand · 157 Pipeline, expert and data parallelism; disaggregation · 158 Speculative decoding ·
 159 Choosing the capstone and drafting its design doc · 160 *P6: baseline and core
-implementation* · 161 *Review 23 and design review*
+implementation* · 161 *Review 23 and design review; frontier: long context and context
+parallelism*
 
 **Week 24.** 162 Capstone correctness tests · 163 Capstone parameter sweep · 164 Capstone
-integration into the engine · 165 Capstone under load · 166 *Flex 12* · 167 *P6: ablations
-and final experiments* · 168 *Review 24 and coding drill*
+integration into the engine · 165 Capstone under load · 166 *Flex 12 and an open-source pull
+request* · 167 *P6: ablations and final experiments* · 168 *Review 24, coding drill and
+deployment*
 
-**Week 25.** 169 Capstone write-up · 170 Reviewing design docs and writing ADRs · 171 Runbooks,
-on-call and postmortems · 172 Interview: inference system design 1 · 173 Interview:
-performance debugging · 174 *P6: portfolio and demo* · 175 *Review 25*
+**Week 25.** 169 Capstone write-up · 170 Reviewing design docs (your buddy's capstone pull
+request) and writing ADRs · 171 Runbooks, on-call and a measured game day with rollback ·
+172 Interview: inference system design 1 · 173 Interview: performance debugging · 174 *P6:
+portfolio and demo* · 175 *Review 25; frontier: constrained decoding*
+
+The frontier blocks are 60 minutes inside review days, and the open-source sessions are
+45 minutes inside flex days, so the weekly budget stays at about 14 hours.
 
 **Week 26.** 176 Interview: coding under time · 177 Interview: inference system design 2 ·
 178 Interview: ownership stories · 179 Full mock loop · 180 Retrospective and the next 90 days
@@ -283,8 +308,8 @@ rubrics live in [projects/](projects/).
 | P2 · Transformer from scratch with a KV cache | GPT-2 small in PyTorch that matches the reference logits, with a KV cache and batching; then a C++ port that uses P1's kernels, `mmap`ed weights and threads | 41, 48, 55, 62 | P3's experiments; P5's model |
 | P3 · Quantization experiments | An inference calculator, INT8/INT4 weight quantization and KV quantization with a perplexity harness, an INT8 GEMV in the C++ engine, a llama.cpp sweep and a speed–quality frontier | 69, 76, 83, 90 | P4's quantized kernel; P5's capacity math |
 | P4 · GPU kernels | Vector add, fused softmax, tiled matmul and a flash-attention forward in Triton and/or CUDA, profiled with Nsight, integrated into the GPT-2 model; CPU fallback path throughout | 97, 104, 111, 118, 125 | P5's attention and paged gather |
-| P5 · Mini serving engine | A streaming HTTP server with continuous batching, a paged KV cache, prefix caching, chunked prefill, metrics and a load-test suite, benchmarked against vLLM and llama.cpp | 132, 139, 146, 153 | P6's platform |
-| P6 · Capstone | Option A: speculative decoding in your engine. Option B: tensor-parallel or disaggregated inference (simulated on CPU or on real GPUs). Option C: an AWS Neuron NKI kernel. Each with a design doc, measurement protocol and write-up | 159–174 | Your portfolio and interviews |
+| P5 · Mini serving engine | A streaming HTTP server behind a model backend interface (a timing mock and a tiny deterministic model with real logits, then your GPT-2), with continuous batching, a paged KV cache, per-tenant prefix caching, chunked prefill, metrics and a load-test suite, benchmarked against vLLM and llama.cpp; design doc peer-reviewed | 132, 139, 146, 153 | P6's platform |
+| P6 · Capstone | Option A: speculative decoding in your engine. Option B: tensor-parallel or disaggregated inference. Option C: an AWS Neuron NKI kernel. A simulation path and a real-model path, graded separately. Each with a design doc, measurement protocol, peer-reviewed pull request, measured game day, write-up, and one open-source contribution | 159–174 | Your portfolio and interviews |
 
 The Day 34 lab (a thread pool with a bounded queue and latency histogram) is a small
 stand-alone build that becomes the skeleton of P5's request queue.
@@ -301,7 +326,10 @@ stand-alone build that becomes the skeleton of P5's request queue.
 | Kernel report | 125 | Nsight evidence, end-to-end speedup | Depth, debugging |
 | Engine design doc | 153 | design doc plus comparison against vLLM and llama.cpp | Design, ownership, operational excellence |
 | Capstone design doc | 159, reviewed 161 | goals, non-goals, alternatives, measurement plan | Scope, design |
-| Runbook and postmortem | 171 | runbook for your engine, one written postmortem | Operational excellence |
+| Peer review of the engine design doc | 154 | written review given and received, with responses | Design, mentoring |
+| Open-source contribution | 152, 166 | a pull request, or a reproduction, bisect or benchmark posted on an issue | Ownership, rigor, mentoring |
+| Peer review of the capstone pull request | 170 | review given and received, every comment answered | Design, mentoring |
+| Runbook and game day | 171 | runbook, before/during/after table, stop threshold, rollback and recovery, postmortem | Operational excellence |
 | Capstone write-up | 169, 174 | public-quality write-up and demo | Ownership, communication, mentoring |
 | Mock loop | 179 | scored rubric, gap list | Interview readiness |
 
