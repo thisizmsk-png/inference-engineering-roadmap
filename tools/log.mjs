@@ -377,6 +377,10 @@ export function computeStats(course, profile, entries, today) {
   const week = { studied: 0, elapsed: weekdayMon0(today) + 1, minutes: 0 };
   for (let d = weekStart; d <= today; d = addDays(d, 1)) if (studiedOn(om, d) && d >= profile.startDate) week.studied++;
   for (const e of entries) if (e.date >= weekStart && e.date <= today) week.minutes += e.minutes || 0;
+  // Study days = dates logged full or minimum viable (best outcome per date).
+  // Days completed = course days with a full session; a minimum viable day never completes one.
+  const studyDays = { total: 0, full: 0, mvd: 0 };
+  for (const [d, o] of om) if (d <= today && (o === 'full' || o === 'mvd')) { studyDays.total++; studyDays[o]++; }
 
   const phases = [];
   for (const it of items) {
@@ -414,7 +418,7 @@ export function computeStats(course, profile, entries, today) {
 
   const sorted = entries.map((e, i) => [e, i]).sort((a, b) => (a[0].date < b[0].date ? -1 : a[0].date > b[0].date ? 1 : a[1] - b[1])).map((x) => x[0]);
   return {
-    handle: profile.handle, today, profile, items, total: items.length, doneCount: doneItems.length, mvdOpen: mvdOpen.size,
+    handle: profile.handle, today, profile, items, total: items.length, doneCount: doneItems.length, mvdOpen: mvdOpen.size, studyDays,
     streak: streaks(entries, today), nmt: neverMissTwice(entries, today, profile.startDate),
     loggedMin, plannedDoneMin, plannedTotalMin, expected, week, phases, projects, weak,
     weakTags: [...tagCount].sort((a, b) => b[1] - a[1]).slice(0, 6), next: nxt,
@@ -446,6 +450,7 @@ function builtCell(s) {
 }
 const OUTCOME_TEXT = { full: 'Full day', mvd: 'Minimum viable', missed: 'Missed' };
 
+export const studyDaysText = (d) => `${d.total} (${d.full} full, ${d.mvd} minimum viable): every date you logged F or M`;
 export function paceText(s) {
   const delta = s.doneCount - s.expected;
   if (s.today < s.profile.startDate) return `Starts ${s.profile.startDate}.`;
@@ -466,10 +471,11 @@ export function renderProgress(s, outDir, root) {
   L.push('| | |', '|---|---|');
   L.push(`| Current streak | ${plural(s.streak.current, 'day')} (longest ${s.streak.longest}) |`);
   L.push(`| Never miss twice | ${NMT_TEXT[s.nmt.status]}${s.nmt.doubleMisses ? ` Double misses so far: ${s.nmt.doubleMisses}.` : ''} |`);
-  L.push(`| Days done | **${s.doneCount} of ${s.total}** (${Math.round((100 * s.doneCount) / s.total)}%)${s.mvdOpen ? `, plus ${plural(s.mvdOpen, 'day')} with only a minimum viable day so far` : ''} |`);
+  L.push(`| Days completed | **${s.doneCount} of ${s.total}** (${Math.round((100 * s.doneCount) / s.total)}%), full days only${s.mvdOpen ? `; ${plural(s.mvdOpen, 'course day')} so far had only a minimum viable day` : ''} |`);
+  L.push(`| Study days | ${studyDaysText(s.studyDays)} |`);
   L.push(`| Pace | ${paceText(s)} |`);
   L.push(`| Hours logged | ${hours(s.loggedMin)} logged; the days you finished were planned at ${hours(s.plannedDoneMin)}; whole course about ${hours(s.plannedTotalMin)} |`);
-  L.push(`| This week | Studied ${s.week.studied} of ${s.week.elapsed} days so far, ${hours(s.week.minutes)} |`);
+  L.push(`| This week | ${s.week.studied} study ${s.week.studied === 1 ? 'day' : 'days'} of ${s.week.elapsed} so far, ${hours(s.week.minutes)} |`);
   if (habit || p.cue) L.push(`| Study habit | ${cellEsc([habit, p.cue].filter(Boolean).join('. '))} |`);
   L.push('');
   L.push('## Calendar', '');
@@ -525,10 +531,10 @@ export function renderBuddies(stats, outDir, root) {
   if (!stats.length) {
     L.push('No learners yet. Run `node tools/log.mjs` to create your folder, then run `node tools/log.mjs buddies` again.', '');
   } else {
-    L.push('| Learner | Streak | Never miss twice | Days done | This week | Last logged | Next |', '|---|---|---|---|---|---|---|');
+    L.push('| Learner | Streak | Never miss twice | Days completed | Study days this week | Last logged | Next |', '|---|---|---|---|---|---|---|');
     for (const s of stats) {
       const short = { 'not-started': 'not started', 'first-day': 'first day', 'logged-today': 'logged today', 'on-track': 'on track', 'missed-one': 'missed yesterday', restart: 'restarting' }[s.nmt.status];
-      L.push(`| [${s.handle}](${s.handle}/PROGRESS.md) | ${plural(s.streak.current, 'day')} | ${short} | \`${bar(s.doneCount, s.total, 10)}\` ${s.doneCount}/${s.total} | ${s.week.studied}/${s.week.elapsed} days, ${hours(s.week.minutes)} | ${s.lastDate || '—'} | ${s.next ? dayLink(s.next, outDir, root, `Day ${s.next.id}`) : 'finished'} |`);
+      L.push(`| [${s.handle}](${s.handle}/PROGRESS.md) | ${plural(s.streak.current, 'day')} | ${short} | \`${bar(s.doneCount, s.total, 10)}\` ${s.doneCount}/${s.total} | ${s.week.studied} of ${s.week.elapsed}, ${hours(s.week.minutes)} | ${s.lastDate || '—'} | ${s.next ? dayLink(s.next, outDir, root, `Day ${s.next.id}`) : 'finished'} |`);
     }
     L.push('');
     const nudge = stats.filter((s) => s.nmt.status === 'missed-one' || s.nmt.status === 'restart');
@@ -797,9 +803,10 @@ function printStatus(s, root) {
   console.log(`${s.handle} as of ${s.today}`);
   console.log(`  Streak:            ${plural(s.streak.current, 'day')} (longest ${s.streak.longest})`);
   console.log(`  Never miss twice:  ${NMT_TEXT[s.nmt.status]}`);
-  console.log(`  Days done:         ${s.doneCount} of ${s.total}  ${bar(s.doneCount, s.total)}`);
+  console.log(`  Days completed:    ${s.doneCount} of ${s.total}  ${bar(s.doneCount, s.total)}  (full days only)`);
+  console.log(`  Study days:        ${studyDaysText(s.studyDays)}`);
   console.log(`  Pace:              ${paceText(s)}`);
-  console.log(`  This week:         ${s.week.studied}/${s.week.elapsed} days, ${hours(s.week.minutes)}`);
+  console.log(`  This week:         ${s.week.studied} study ${s.week.studied === 1 ? 'day' : 'days'} of ${s.week.elapsed}, ${hours(s.week.minutes)}`);
   if (s.next) console.log(`  Next:              ${dayLabel(s.next)}${s.next.path ? `\n                     ${s.next.path}` : ''}`);
   if (s.weak.length) console.log(`  Review soon:       ${s.weak.slice(0, 3).map((w) => 'Day ' + w.day).join(', ')}`);
 }

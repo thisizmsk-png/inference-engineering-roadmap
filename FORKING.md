@@ -99,7 +99,8 @@ Pick the time and place here, before Day R1, as [HABIT-TRACKER.md](HABIT-TRACKER
 Your `logs/<handle>/PROGRESS.md` is rebuilt every time you log. It shows:
 
 - your streak and never-miss-twice status
-- days done out of 190
+- days completed out of 190 (full days only), and study days (every date you logged a full or
+  minimum viable day)
 - hours logged against the plan
 - a bar per phase and a calendar heatmap
 - project milestones
@@ -134,7 +135,7 @@ node tools/log.mjs buddies
 
 This writes [logs/README.md](logs/README.md). It has:
 
-- one row per learner: streak, never-miss-twice status, days done, and this week's days and hours
+- one row per learner: streak, never-miss-twice status, days completed, and this week's study days and hours
 - a "check in on" list of anyone who missed yesterday
 - blockers from the last week, from learners who chose to share them
 

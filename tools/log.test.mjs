@@ -156,7 +156,12 @@ test('stats and PROGRESS.md', () => {
   assert.deepEqual(s.weak.map((w) => w.day), ['2', '1']);
   assert.equal(s.phases[0].done, 3);
   const md = renderProgress(s, path.join(DEFAULT_ROOT, 'logs', 'example-learner'), DEFAULT_ROOT);
-  assert.match(md, /\*\*3 of 180\*\*/);
+  assert.match(md, /\| Days completed \| \*\*3 of 180\*\* \(2%\), full days only \|/); // Day 3's mvd was later upgraded to full
+  // N10: study days count dates logged F or M; days completed count full days only.
+  assert.deepEqual(s.studyDays, { total: 4, full: 3, mvd: 1 });
+  assert.match(md, /\| Study days \| 4 \(3 full, 1 minimum viable\)/);
+  assert.match(md, /\| This week \| 4 study days of 5 so far/);
+  assert.ok(!/Days done/.test(md));
   assert.match(md, /\*\*Next:\*\* \[Day 4 · [^\]]+\]\(\.\.\/\.\.\/days\/01-cpu-performance\/day-004\.md\)/);
   assert.match(md, /2 days behind/);
   assert.match(md, /!\[Study calendar[^\]]*\]\(heatmap\.svg\)/);
