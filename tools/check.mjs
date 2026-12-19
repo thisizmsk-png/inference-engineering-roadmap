@@ -50,6 +50,21 @@ if (missing.length) {
 
 const phaseNs = new Set(course.phases.map((p) => p.n));
 const projIds = new Set(course.projects.map((p) => p.id));
+
+// Only items under "## Acceptance criteria" become the app's checkable criteria. A checkbox item
+// anywhere else in a project file would silently drop out of the app, so flag it.
+for (const p of course.projects) {
+  for (const s of p.sections) {
+    let fence = null;
+    s.lines.forEach((l, k) => {
+      const fm = l.match(/^\s*(`{3,}|~{3,})/);
+      if (fm) { fence = fence ? (l.trim().startsWith(fence) ? null : fence) : fm[1][0]; return; }
+      if (!fence && /^\s*[-*+]\s+\[[ xX]\]\s/.test(l)) {
+        add(p.file, s.line + 1 + k, `checkbox item under "## ${s.title}"; acceptance criteria must sit under "## Acceptance criteria" or the app will not show them`);
+      }
+    });
+  }
+}
 let prev = null;
 for (const d of course.days) {
   for (const b of d.buildsOn || []) {
