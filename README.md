@@ -86,8 +86,8 @@ From Phase 4 you benefit from an NVIDIA GPU. You do not need to own one:
 A realistic total is 25–40 GPU hours, so about **$20–$80** if you choose small GPUs for
 most of it and an H100 only for a few hours. Stop instances when you are not using them.
 **What a GPU is needed for, honestly.** Without one you can finish every day and every project
-checklist through its CPU-only path: each Phase 4 day that runs on a GPU gives a labelled CPU
-alternative for its exercise, Done-when items and minimum, and the GPU-sized questions in
+checklist through its CPU-only path: every GPU-dependent activity in Phase 4 has a labelled CPU
+alternative (paper exercises need none), and the GPU-sized questions in
 Phases 5 and 6 are estimates or design drills. Some results change kind, and a few GPU numbers
 (for example cuBLAS TFLOP/s and the autotuner's choice on Day 111) are recorded as not measured:
 

@@ -103,9 +103,9 @@ per criterion, in the same order. Credit earned this way is **alternate credit**
 app tick *Met on the CPU-only path* as well, so it shows as a CPU alternate, never as a GPU result.
 Label every number with a [result label](../NOTATION.md#result-labels), **measured (CPU)**,
 **estimated** or **not measured**, and keep estimated numbers in their own table. The days work
-the same way: every Phase 4 day whose exercise, Done-when items or minimum need a GPU run (28 of
-the 35, Days 94–115, 118–121, 123 and 126) has a labelled CPU alternative in each of those places,
-and the writing days accept numbers labelled measured (CPU) or estimated. What no CPU path can
+the same way: every GPU-dependent activity in Phase 4 (an exercise, Done-when item or minimum
+that needs a GPU run) has a labelled CPU alternative, paper exercises need none, and the writing
+days accept numbers labelled measured (CPU) or estimated. What no CPU path can
 give, such as cuBLAS TFLOP/s and the autotuner's choice on Day 111, is recorded as not measured.
 
 | GPU criterion | CPU alternate | Label |

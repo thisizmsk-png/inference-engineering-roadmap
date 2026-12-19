@@ -110,8 +110,8 @@ portfolio at the end.
 That is 25–40 GPU hours for the whole course. **Without any GPU** you can still finish every
 day and every project checklist through its CPU-only path (Triton's interpreter in a Linux
 container or Colab on macOS, traffic models, PyTorch's profiler on CPU, vLLM's CPU backend, the
-capstone simulation path). Every Phase 4 day that runs on a GPU (28 of 35) states its labelled
-CPU alternative for the exercise, Done-when items and minimum. Some results change kind, and a
+capstone simulation path). Every GPU-dependent activity in Phase 4 has a labelled CPU
+alternative; paper exercises need none. Some results change kind, and a
 few GPU numbers, such as cuBLAS TFLOP/s on Day 111, are recorded as **not measured**. Every
 number carries a [result label](NOTATION.md#result-labels) (**measured (GPU)**, **measured
 (CPU)**, **estimated**, **simulation** or **not measured**), and no estimate or simulation is
