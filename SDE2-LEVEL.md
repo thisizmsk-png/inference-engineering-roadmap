@@ -129,7 +129,7 @@ simulator, a cost model), **measured (CPU)** (real code or real weights timed on
 - **Mentoring and communication 3 or above** needs written reviews given and received: your
   review of a peer's design doc or pull request, their review of yours with your responses, and
   the link to your open-source pull request or issue comment, whatever its outcome. Reviews
-  marked **provisional (solo)** ([FORKING.md](FORKING.md), section 5) do not count here until a
+  marked **provisional (solo)** ([FORKING.md, peer reviews](FORKING.md#peer-reviews-days-154-and-170)) do not count here until a
   person has reviewed your work and the status reads peer-verified.
 
 Passing this gate means you practised these behaviours on your own systems. It is preparation

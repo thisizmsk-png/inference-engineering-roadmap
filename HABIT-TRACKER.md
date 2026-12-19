@@ -16,7 +16,7 @@ actually open every day.
 3. **Minimum viable day.** Every day has one, usually 15–30 minutes. Doing it keeps the chain
    alive without pretending you did the full day: log it as **M**, not **F**. It is not a failure.
 4. **Flex Friday.** Every second Friday is for catching up, not for getting ahead.
-5. **Sunday review.** Look at the week: study days, days completed, hours, what was hard, what to change. Ten
+5. **Sunday review.** Look at the week: study days (F + M), days completed (F), hours, what was hard, what to change. Ten
    minutes, written down.
 6. **Track outcomes, not intentions.** Log what you finished (full day, minimum viable day or
    missed), not what you planned.
@@ -35,8 +35,7 @@ Copy one table per week into `ie-lab/notes/habit.md`. Mark each day **F** (full 
 
 Weekly review prompts, one line each:
 
-- Study days (F + M) out of planned, days completed (F only, as `log.mjs` counts them), and hours
-  against about 14.
+- Study days (F + M) out of planned, and days completed (F) this week, and hours against about 14.
 - The step that took longest compared with its minutes, and why.
 - One thing to change next week (time, place, cue, or how you start).
 - The next project milestone and its date.
