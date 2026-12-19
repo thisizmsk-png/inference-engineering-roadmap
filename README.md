@@ -86,11 +86,14 @@ From Phase 4 you benefit from an NVIDIA GPU. You do not need to own one:
 A realistic total is 25–40 GPU hours, so about **$20–$80** if you choose small GPUs for
 most of it and an H100 only for a few hours. Stop instances when you are not using them.
 **What a GPU is needed for, honestly.** Without one you can finish every day and every project
-checklist through its CPU-only path, but some results change kind:
+checklist through its CPU-only path: each Phase 4 day that runs on a GPU gives a labelled CPU
+alternative for its exercise, Done-when items and minimum, and the GPU-sized questions in
+Phases 5 and 6 are estimates or design drills. Some results change kind, and a few GPU numbers
+(for example cuBLAS TFLOP/s and the autotuner's choice on Day 111) are recorded as not measured:
 
 | Needs a GPU to be *measured* | CPU-only path instead | Label in your results |
 |---|---|---|
-| CUDA kernels running, achieved bandwidth and FLOP/s, Nsight captures (Phase 4) | Triton's interpreter for correctness, the tested CPU attention and GPU traffic models in the [P4 solutions](exercises/solutions/p4/), and PyTorch's profiler on CPU for timelines | measured (CPU) or estimated |
+| CUDA kernels running, achieved bandwidth and FLOP/s, Nsight captures (Phase 4) | Triton's interpreter for correctness, the tested CPU attention and GPU traffic models in the [P4 solutions](exercises/solutions/p4/), and PyTorch's profiler on CPU for timelines | measured (CPU) or estimated; GPU-only numbers not measured |
 | GPU kernels speeding up GPT-2 decode (Day 125) | Your kernels' correctness inside GPT-2 on CPU, and the expected speed-up from the traffic model | measured (CPU) and estimated |
 | vLLM on a GPU (Days 149–153) | vLLM's CPU backend, or llama.cpp's server, which runs well on a CPU | measured (CPU backend), or not measured |
 | Real-model speculative or parallel speed-ups (Phase 6) | The capstone's simulation path, graded separately | simulation |
