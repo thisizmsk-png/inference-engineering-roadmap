@@ -1,11 +1,15 @@
 #!/bin/sh
 # Runs the reference solutions as checks. Used by .github/workflows/solutions.yml; also runs locally.
 #
-#   sh exercises/solutions/ci.sh stdlib   # every stdlib Python self-test, every C/C++ file compiled
-#                                         # with -Wall -Wextra -Werror, the quick ones run (no installs)
+#   sh exercises/solutions/ci.sh stdlib   # the stdlib Python files (self-tests and asserting demos),
+#                                         # every C/C++ file in p1-p3 compiled with -Wall -Wextra
+#                                         # -Werror, and the quick ones run (no installs)
 #   sh exercises/solutions/ci.sh torch    # the PyTorch, transformers and Triton-interpreter files
 #                                         # (needs CPU torch, transformers, safetensors, triton)
 #
+# Not covered: p4/kernels.cu and the Triton GPU path (need a CUDA machine), and blas_sgemm.cpp
+# where no BLAS is installed (the script prints SKIP). Most C/C++ timing programs are compiled
+# but not run, because their output is a measurement, not a pass/fail result.
 # Exits nonzero on the first failure. Needs no GPU.
 set -eu
 cd "$(dirname "$0")"
@@ -19,8 +23,10 @@ step() { printf '\n== %s\n' "$*"; }
 
 stdlib() {
     step "stdlib Python self-tests"
-    (cd p1 && python3 fp_formats.py > /dev/null)
-    (cd p2 && python3 sampling.py > /dev/null && python3 make_random_weights.py "$OUT/tiny.bin" --layers 2 --heads 4 --dim 64 --vocab 1000 --ctx 128)
+    printf 'name,intensity,gflops\nnaive,0.25,10\ntiled,8,120\n' > "$OUT/points.csv"
+    (cd p1 && python3 fp_formats.py > /dev/null \
+        && python3 roofline.py "$OUT/points.csv" --peak-gflops 200 --peak-gbs 100 -o "$OUT/roofline.svg")
+    (cd p2 && python3 rope.py && python3 async_server.py && python3 sampling.py > /dev/null && python3 make_random_weights.py "$OUT/tiny.bin" --layers 2 --heads 4 --dim 64 --vocab 1000 --ctx 128)
     (cd p3 && python3 calc.py --selftest && python3 online_softmax.py > /dev/null && python3 quant.py > /dev/null)
     (cd p4 && python3 gpu_sim.py > /dev/null && python3 split_k_attention.py > /dev/null)
     (cd p5 && python3 backend.py --selftest && python3 block_manager.py && python3 detok.py > /dev/null \
@@ -28,8 +34,10 @@ stdlib() {
     (cd p6 && python3 ring_allreduce.py > /dev/null && python3 tp_mlp.py > /dev/null && python3 spec_sampling.py > /dev/null)
 
     step "C and C++: compile everything with warnings as errors"
+    # strict ISO C11: each file defines _POSIX_C_SOURCE itself before its includes, so the plain
+    # build line in its header also works on glibc, where -std=c11 hides clock_gettime otherwise
     for f in p1/cache_walk.c p1/ilp.c p2/mmap_load.c p2/page_faults.c; do
-        cc -O2 -std=c11 $WARN "$f" -o "$OUT/$(basename "$f" .c)"
+        cc -O2 -std=c11 -pedantic $WARN "$f" -o "$OUT/$(basename "$f" .c)"
     done
     cc -O3 $ARCH -std=gnu11 $WARN p1/peak.c -o "$OUT/peak"
     for f in p1/false_sharing.cpp p1/schedule.cpp p1/triad.cpp p2/pool_latency.cpp p2/queue_test.cpp p2/spsc_ring.cpp; do
@@ -38,6 +46,17 @@ stdlib() {
     for f in p1/matmul.cpp p1/gemv.cpp p2/gpt2.cpp p3/int8_gemv.cpp; do
         c++ -O3 $ARCH -std=c++17 -pthread $WARN "$f" -o "$OUT/$(basename "$f" .cpp)"
     done
+
+    step "BLAS baseline (p1/blas_sgemm.cpp)"
+    if [ "$(uname -s)" = Darwin ]; then
+        c++ -O2 -std=c++17 $WARN -DACCELERATE_NEW_LAPACK p1/blas_sgemm.cpp -o "$OUT/blas_sgemm" -framework Accelerate
+        "$OUT/blas_sgemm" 256
+    elif printf 'int main(){return 0;}\n' | c++ -x c++ - -o "$OUT/probe" -lopenblas 2> /dev/null; then
+        c++ -O2 -std=c++17 $WARN p1/blas_sgemm.cpp -o "$OUT/blas_sgemm" -lopenblas
+        OPENBLAS_NUM_THREADS=1 "$OUT/blas_sgemm" 256
+    else
+        echo "SKIP blas_sgemm.cpp: no OpenBLAS found (install libopenblas-dev to cover it)"
+    fi
 
     step "C and C++: quick runs"
     "$OUT/matmul" selftest

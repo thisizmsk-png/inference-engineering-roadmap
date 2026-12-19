@@ -29,6 +29,13 @@ if __name__ == "__main__":
     d = 64
     q = [random.gauss(0, 1) for _ in range(d)]
     k = [random.gauss(0, 1) for _ in range(d)]
+    dots = []
     for m, n in [(5, 2), (105, 102), (1005, 1002)]:   # same offset 3, different absolute positions
-        print("m=%4d n=%4d  q.k = %.10f" % (m, n, dot(rope(q, m), rope(k, n))))
-    print("norm preserved:", abs(math.sqrt(dot(q, q)) - math.sqrt(dot(rope(q, 77), rope(q, 77)))) < 1e-9)
+        dots.append(dot(rope(q, m), rope(k, n)))
+        print("m=%4d n=%4d  q.k = %.10f" % (m, n, dots[-1]))
+    norm_ok = abs(math.sqrt(dot(q, q)) - math.sqrt(dot(rope(q, 77), rope(q, 77)))) < 1e-9
+    print("norm preserved:", norm_ok)
+    assert max(dots) - min(dots) < 1e-9, "q.k changed with absolute position"
+    assert norm_ok, "rotation changed the vector norm"
+    assert abs(dot(rope(q, 5), rope(k, 2)) - dot(rope(q, 6), rope(k, 2))) > 1e-6, "offset should matter"
+    print("rope: all checks passed")

@@ -2,6 +2,9 @@
 // Build: cc -O2 -std=c11 mmap_load.c -o mmap_load
 // Make a test file first:  dd if=/dev/urandom of=weights.bin bs=1m count=512   (Linux: bs=1M)
 // Run:   ./mmap_load weights.bin
+// clock_gettime and CLOCK_MONOTONIC are POSIX, not ISO C: strict -std=c11 on glibc hides them
+// unless this is defined before the first #include.
+#define _POSIX_C_SOURCE 200809L
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>

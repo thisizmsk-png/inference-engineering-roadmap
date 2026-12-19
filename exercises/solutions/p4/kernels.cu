@@ -12,11 +12,12 @@
 //   softmax    Day 102  one block per row, online max/sum, block reduction
 //   matmul     Day 106-109  naive, shared-memory tiled, cuBLAS
 //   gemv8      Day 120  INT8 weights with per-row scales versus FP32 GEMV, one warp per row
-//   inject     harness self-test: a deliberately wrong transpose and a NaN must both FAIL
+//   inject     harness self-test: a wrong transpose, a NaN and a naive matmul missing one k term must FAIL
 //
-// Every variant is checked right after it runs, on an output buffer poisoned with NaN first, so
-// one variant can never pass on another's result. Transpose and reduce also run a size that is
-// not a multiple of the tile or block, which exercises the bounds guards.
+// Every variant (transpose, reduce and each of naive, tiled and cuBLAS matmul) is checked right
+// after it runs, on an output buffer poisoned with NaN first, so one variant can never pass on
+// another's result. Transpose and reduce also run a size that is not a multiple of the tile or
+// block, which exercises the bounds guards.
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
 
@@ -288,7 +289,9 @@ static bool run_reduce() {
     return run_reduce_n(1000003, false) && ok;  // not a multiple of the block or grid size
 }
 
-// The harness must reject wrong answers. Returns true when both injected faults are caught.
+static bool run_inject_matmul();  // defined after the matmul kernels
+
+// The harness must reject wrong answers. Returns true when every injected fault is caught.
 static bool run_inject() {
     printf("inject (each check below is EXPECTED to FAIL)\n");
     const int n = 1000;
@@ -306,8 +309,10 @@ static bool run_inject() {
     bool caught_nan = !check("a NaN output", err, 1e-4);
     CK(cudaFree(in));
     CK(cudaFree(out));
-    printf("  injected faults detected: %s\n", caught_wrong && caught_nan ? "PASS" : "FAIL");
-    return caught_wrong && caught_nan;
+    bool caught_mm = run_inject_matmul();
+    bool all = caught_wrong && caught_nan && caught_mm;
+    printf("  injected faults detected: %s\n", all ? "PASS" : "FAIL");
+    return all;
 }
 
 // ------------------------------------------------------------------ softmax (Days 102, 104)
@@ -411,38 +416,87 @@ __global__ void mm_tiled(int N, const float* A, const float* B, float* C) {
     C[(size_t)r * N + c] = s;
 }
 
+// Deliberately wrong naive matmul for the inject self-test: it drops the last k term.
+__global__ void mm_naive_broken(int N, const float* A, const float* B, float* C) {
+    int r = blockIdx.y * blockDim.y + threadIdx.y, c = blockIdx.x * blockDim.x + threadIdx.x;
+    if (r < N && c < N) {
+        float s = 0;
+        for (int k = 0; k < N - 1; ++k) s += A[(size_t)r * N + k] * B[(size_t)k * N + c];
+        C[(size_t)r * N + c] = s;
+    }
+}
+
+// Max error of an N x N device result against a CPU double reference, on `samples` random
+// entries (every entry when samples <= 0). Any non-finite entry anywhere, for example one the
+// kernel never wrote over the NaN poison, makes the error infinite.
+static double mm_cpu_err(const float* dC, const std::vector<float>& hA, const std::vector<float>& hB, int N,
+                         int samples, unsigned seed) {
+    auto c = to_host(dC, (size_t)N * N);
+    for (float v : c)
+        if (!std::isfinite(v)) return INFINITY;
+    double err = 0;
+    std::mt19937 rng(seed);
+    long total = samples > 0 ? samples : (long)N * N;
+    for (long t = 0; t < total; ++t) {
+        int r = samples > 0 ? (int)(rng() % N) : (int)(t / N), col = samples > 0 ? (int)(rng() % N) : (int)(t % N);
+        double s = 0;
+        for (int k = 0; k < N; ++k) s += (double)hA[(size_t)r * N + k] * hB[(size_t)k * N + col];
+        acc_err(err, c[(size_t)r * N + col], s);
+    }
+    return err;
+}
+
 static bool run_matmul() {
     const int N = 4096;  // must be a multiple of 32
     printf("matmul %d x %d x %d, fp32 (2*N^3 FLOPs)\n", N, N, N);
     auto hA = randv((size_t)N * N, 6), hB = randv((size_t)N * N, 7);
-    float *A = to_device(hA), *B = to_device(hB), *C, *Cref;
+    float *A = to_device(hA), *B = to_device(hB), *C;
     CK(cudaMalloc(&C, (size_t)N * N * 4));
-    CK(cudaMalloc(&Cref, (size_t)N * N * 4));
     double flops = 2.0 * N * N * N, bytes = 12.0 * N * N;
     dim3 b(32, 32), g(N / 32, N / 32);
-    report("naive", bench_ms([&] { mm_naive<<<g, b>>>(N, A, B, C); }, 3), bytes, flops);
-    report("shared-memory tiled (32)", bench_ms([&] { mm_tiled<32><<<g, b>>>(N, A, B, C); }, 5), bytes, flops);
     cublasHandle_t h;
     cublasCreate(&h);
     const float one = 1.f, zero = 0.f;
+    bool ok = true;
+    // Each variant gets a freshly poisoned C and is checked before the next one runs, so no
+    // variant can pass on another's output.
+    auto variant = [&](const char* name, int reps, auto launch) {
+        CK(cudaMemset(C, 0xFF, (size_t)N * N * 4));  // all-ones bytes are NaN: unwritten entries fail
+        report(name, bench_ms(launch, reps), bytes, flops);
+        char what[96];
+        snprintf(what, sizeof what, "%s vs CPU double (64 entries)", name);
+        ok &= check(what, mm_cpu_err(C, hA, hB, N, 64, 8), 1e-2);  // fp32 sums of 4096 terms
+    };
+    variant("naive", 3, [&] { mm_naive<<<g, b>>>(N, A, B, C); });
+    variant("shared-memory tiled (32)", 5, [&] { mm_tiled<32><<<g, b>>>(N, A, B, C); });
     // cuBLAS is column-major. Row-major C = A*B is column-major C^T = B^T * A^T, so swap A and B.
-    report("cuBLAS sgemm", bench_ms([&] { cublasSgemm(h, CUBLAS_OP_N, CUBLAS_OP_N, N, N, N, &one, B, N, A, N, &zero, Cref, N); }, 5),
-           bytes, flops);
-    auto c = to_host(C, (size_t)N * N), cr = to_host(Cref, (size_t)N * N);
-    double err = 0, spot = 0;
-    for (size_t i = 0; i < c.size(); i += 4099) acc_err(err, c[i], cr[i]);
-    std::mt19937 rng(8);
-    for (int t = 0; t < 16; ++t) {  // independent CPU check of a few entries in double
-        int r = rng() % N, col = rng() % N;
-        double s = 0;
-        for (int k = 0; k < N; ++k) s += (double)hA[(size_t)r * N + k] * hB[(size_t)k * N + col];
-        acc_err(spot, cr[(size_t)r * N + col], s);
-    }
-    cublasDestroy(h);
-    for (float* p : {A, B, C, Cref}) CK(cudaFree(p));
-    bool ok = check("tiled vs cuBLAS (sampled)", err, 1e-2);  // fp32 sums of 4096 terms differ by order
     // cuBLAS may use TF32 tensor cores for fp32 if allowed; then this tolerance must be larger.
-    return check("cuBLAS vs CPU double (16 entries)", spot, 1e-2) && ok;
+    variant("cuBLAS sgemm", 5, [&] { cublasSgemm(h, CUBLAS_OP_N, CUBLAS_OP_N, N, N, N, &one, B, N, A, N, &zero, C, N); });
+    cublasDestroy(h);
+    for (float* p : {A, B, C}) CK(cudaFree(p));
+    return ok;
+}
+
+// Regression for the matmul check itself: a naive kernel that drops one k term must FAIL every-
+// entry comparison at N = 256, while the correct naive kernel on the same inputs must PASS.
+static bool run_inject_matmul() {
+    const int N = 256;
+    auto hA = randv((size_t)N * N, 12), hB = randv((size_t)N * N, 13);
+    float *A = to_device(hA), *B = to_device(hB), *C;
+    CK(cudaMalloc(&C, (size_t)N * N * 4));
+    dim3 b(32, 32), g(N / 32, N / 32);
+    auto run = [&](auto launch) {
+        CK(cudaMemset(C, 0xFF, (size_t)N * N * 4));
+        launch();
+        CK(cudaGetLastError());
+        CK(cudaDeviceSynchronize());
+        return mm_cpu_err(C, hA, hB, N, 0, 0);
+    };
+    bool caught = !check("naive matmul missing its last k term", run([&] { mm_naive_broken<<<g, b>>>(N, A, B, C); }), 1e-3);
+    printf("  control (expected to PASS):\n");
+    bool control = check("correct naive matmul, n=256, every entry", run([&] { mm_naive<<<g, b>>>(N, A, B, C); }), 1e-3);
+    for (float* p : {A, B, C}) CK(cudaFree(p));
+    return caught && control;
 }
 
 // ------------------------------------------------------------------ gemv8 (Day 120)

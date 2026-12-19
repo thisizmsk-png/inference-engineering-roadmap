@@ -44,8 +44,13 @@ async def trial(blocking, n=100):
     await server.wait_closed()
     print("%-9s %d clients: total %.2f s, p50 %.0f ms, p99 %.0f ms" % (
         "blocking" if blocking else "async", n, total, 1e3 * lat[n // 2], 1e3 * lat[int(n * 0.99) - 1]))
+    return total
 
 
 if __name__ == "__main__":
-    asyncio.run(trial(blocking=False))
-    asyncio.run(trial(blocking=True))
+    t_async = asyncio.run(trial(blocking=False))
+    t_block = asyncio.run(trial(blocking=True))
+    # Blocking serialises the 100 sleeps (>= 5 s); async overlaps them. A 2x margin survives a busy CI box.
+    assert t_block >= 100 * DELAY * 0.9, "blocking run finished too fast: were the sleeps overlapped?"
+    assert t_async < t_block / 2, "async server was not faster than the blocking one"
+    print("async_server: all checks passed")

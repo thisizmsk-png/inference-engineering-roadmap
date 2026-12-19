@@ -280,10 +280,13 @@ async def run_load(host, port, n=None, rate=None, concurrency=None, seed=0, api=
 # ---------------------------------------------------------------- self-test against engine.py
 async def selftest():
     import engine as eng
-    port = 18765
+    port = None
 
     async def fresh(**kw):
-        e, server, task = await eng.serve(port, **kw)
+        # port 0: the OS picks a free port, so parallel or repeated runs never hit EADDRINUSE
+        nonlocal port
+        e, server, task = await eng.serve(0, **kw)
+        port = server.sockets[0].getsockname()[1]
         return e, server, task
 
     async def stop(server, task):

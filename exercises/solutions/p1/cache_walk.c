@@ -2,6 +2,9 @@
 // Part 1: random pointer chase over growing working sets -> ns per load (latency steps).
 // Part 2: fixed 256 MiB array, touch one int every `stride` bytes -> ns per touch.
 // Build: cc -O2 -std=c11 cache_walk.c -o cache_walk     Run: ./cache_walk
+// clock_gettime and CLOCK_MONOTONIC are POSIX, not ISO C: strict -std=c11 on glibc hides them
+// unless this is defined before the first #include.
+#define _POSIX_C_SOURCE 200809L
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

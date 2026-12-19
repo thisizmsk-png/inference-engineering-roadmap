@@ -74,15 +74,18 @@ itself was not run during authoring.
 |---|---|---|---|
 | [gpu_sim.py](p4/gpu_sim.py) | 93, 99, 100, 108 | Sectors per warp access, shared-memory bank conflicts, occupancy limits for A100, L4 and H100 | tested |
 | [split_k_attention.py](p4/split_k_attention.py) | 117, 122 | Split-K decode attention with the merge step; a paged KV cache read through block tables | tested |
-| [kernels.cu](p4/kernels.cu) | 97–107, 109, 120 | SAXPY, transpose (naive, tiled, padded), reductions, online softmax, matmul (naive, tiled, cuBLAS), INT8 GEMV; every variant checked immediately on a NaN-poisoned buffer, non-finite values rejected, transpose at n = 1000 and reduce at n = 1,000,003 test the guards, `inject` mode proves a wrong kernel fails | untested (no NVIDIA GPU or nvcc during authoring; host and device syntax checked with clang against stub headers) |
+| [kernels.cu](p4/kernels.cu) | 97–107, 109, 120 | SAXPY, transpose (naive, tiled, padded), reductions, online softmax, matmul (naive, tiled, cuBLAS), INT8 GEMV; each transpose, reduction and matmul variant (naive, tiled, cuBLAS separately) is written to a freshly NaN-poisoned buffer and checked before the next runs; non-finite values are rejected; transpose at n = 1000 and reduce at n = 1,000,003 test the guards; `inject` mode proves a wrong transpose, a NaN and a naive matmul missing one k term all fail while a correct matmul passes | untested (no NVIDIA GPU or nvcc during authoring; host and device syntax checked with clang against stub headers) |
 | [triton_kernels.py](p4/triton_kernels.py) | 97, 104, 111, 118 | Vector add, fused softmax, autotuned matmul, causal flash-attention forward; `--cpu` runs under `TRITON_INTERPRET=1`, where the matmul skips autotuning and uses one fixed config | untested locally; CI-verified once pushed (`ci.sh torch`) |
 
 The untested files were reviewed by hand for indexing, masking and synchronization, but expect
 to fix small problems on first compile. Their built-in checks tell you whether they work.
 
-[ci.sh](ci.sh) runs every check above: `sh ci.sh stdlib` needs nothing beyond Python and a C/C++
-compiler (it passed on the authoring laptop), and `sh ci.sh torch` runs the PyTorch, transformers
-and Triton-interpreter files on a CPU. The GitHub Actions workflow
+[ci.sh](ci.sh) runs every built-in check that needs no GPU. `sh ci.sh stdlib` needs nothing beyond
+Python and a C/C++ compiler (it passed on the authoring laptop): it runs the stdlib Python files,
+which fail on a wrong result, and compiles every C/C++ file in P1 to P3 with warnings as errors.
+Only the programs with a pass/fail self-test are run; the rest are timing tools whose output you
+read yourself. `blas_sgemm.cpp` is skipped, with a message, where no BLAS library is installed.
+`sh ci.sh torch` runs the PyTorch, transformers and Triton-interpreter files on a CPU. The GitHub Actions workflow
 [solutions.yml](../../.github/workflows/solutions.yml) runs both on every push that touches this
 folder and keeps the exact package versions as an artifact. `kernels.cu` and the Triton GPU path
 still need a CUDA machine.
@@ -92,7 +95,7 @@ still need a CUDA machine.
 | File | Day | What it shows | Status |
 |---|---|---|---|
 | [sched_sim.py](p5/sched_sim.py) | 129, 131, 134 | M/M/1 against theory and Little's law; static, dynamic and continuous batching under Poisson load | tested |
-| [backend.py](p5/backend.py) | 132, 140, 158–160 | The backend interface (`logits`, `next_token`): the timing mock and `TinyLM`, a deterministic model with real logits over the whole context, probabilities, seeded sampling and a `draft()` model for speculative decoding | tested (`--selftest`, and engine tests run on it) |
+| [backend.py](p5/backend.py) | 132, 140, 158–160 | The backend interface (`logits`, `next_token`): the timing mock and `TinyLM`, a deterministic model with real logits over the whole context, probabilities, seeded sampling, a `draft()` model and `verify()` (k+1 logit rows) for speculative decoding, with a simulated step cost (`sim_cost_ms`) because the Python draft is not actually faster | tested (`--selftest`, and engine tests run on it) |
 | [block_manager.py](p5/block_manager.py) | 137, 139, 141 | Paged KV blocks with reference counts; reserved versus computed positions, with blocks published to the prefix cache only after their KV exists; chained block hashes with an optional per-tenant namespace, LRU eviction, failure without leaks | tested |
 | [detok.py](p5/detok.py) | 143 | Incremental UTF-8 detokenization and stop strings that never leak | tested |
 | [engine.py](p5/engine.py) | 130–145 | Asyncio HTTP/SSE engine whose backend (mock or `--backend tiny`) reads its context back through the block table: per-tenant prefix-cache isolation, 400 for requests that can never fit the KV pool, per-request failure isolation, continuous batching, paging, preemption by recompute, prefix caching, chunked prefill, stop token, metrics, cancellation, 429 backpressure, OpenAI-style `/v1/completions` | tested via `loadgen.py --selftest` and `python3 -m unittest test_engine` |

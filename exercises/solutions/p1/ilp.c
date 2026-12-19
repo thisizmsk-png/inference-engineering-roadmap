@@ -1,5 +1,8 @@
 // ilp.c - instruction-level parallelism: one dependent chain vs several independent chains (MIT).
 // Build: cc -O2 -std=c11 ilp.c -o ilp     (do NOT use -ffast-math: it would let the compiler reassociate)
+// clock_gettime and CLOCK_MONOTONIC are POSIX, not ISO C: strict -std=c11 on glibc hides them
+// unless this is defined before the first #include.
+#define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <time.h>
 

@@ -26,6 +26,9 @@ if __name__ == "__main__":
     ours = attention(q, k, v)
     ref = F.scaled_dot_product_attention(q, k, v, is_causal=True)
     print("max abs diff:", (ours - ref).abs().max().item())
-    print("allclose(atol=1e-5):", torch.allclose(ours, ref, atol=1e-5))
+    ok = torch.allclose(ours, ref, atol=1e-5)
+    print("allclose(atol=1e-5):", ok)
+    if not ok:
+        raise SystemExit("FAIL: attention() differs from F.scaled_dot_product_attention")
     # FLOPs of the two matmuls: QK^T and PV, each 2*B*H*T*T*D
     print("attention matmul FLOPs: %.1f MFLOP" % (2 * 2 * B * H * T * T * D / 1e6))

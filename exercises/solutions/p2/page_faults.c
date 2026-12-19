@@ -1,5 +1,9 @@
 // page_faults.c - count minor page faults when a large allocation is first touched (MIT).
 // Build: cc -O2 -std=c11 page_faults.c -o page_faults     Run: ./page_faults 512
+// clock_gettime and CLOCK_MONOTONIC are POSIX, not ISO C: strict -std=c11 on glibc hides them
+// unless this is defined before the first #include.
+#define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE  // macOS hides rusage.ru_minflt under strict POSIX; glibc ignores this
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/resource.h>
