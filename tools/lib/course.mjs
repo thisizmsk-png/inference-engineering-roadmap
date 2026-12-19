@@ -347,9 +347,24 @@ export function loadCourse(root) {
         })
       : [];
     if (acc.length && !criteria.length) add(file, acc[0].line, 'acceptance criteria list is empty');
+    // CPU alternates: a table in "## CPU-only path" whose first header cell names the criterion
+    // ("GPU criterion" or "Criterion"), one row per criterion in the same order. A row whose
+    // alternate cell is empty or "none" maps no alternate. Only mapped criteria can take CPU credit.
+    const cpuAlt = [];
+    const cpu = sections.find((s) => s.title === 'CPU-only path');
+    if (cpu) {
+      const cells = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+      const at = cpu.lines.findIndex((l) => /^\s*\|/.test(l) && /criterion/i.test(cells(l)[0] || ''));
+      if (at >= 0) {
+        const rows = [];
+        for (let k = at + 2; k < cpu.lines.length && /^\s*\|/.test(cpu.lines[k]); k++) rows.push(cells(cpu.lines[k]));
+        if (rows.length !== criteria.length) add(file, cpu.line + 1 + at, `CPU-only table has ${rows.length} row(s) but there are ${criteria.length} acceptance criteria; give one row per criterion, in order ("none" where there is no alternate)`);
+        rows.forEach((r, i) => { if (i < criteria.length && r[1] && !/^(none|n\/a|-)$/i.test(r[1])) cpuAlt.push(i); });
+      }
+    }
     projects.push({
       id: String(d.id), title: String(d.title || ''), phase: d.phase, weeks: Array.isArray(d.weeks) ? d.weeks : [],
-      file, path: rel(file), text, pre: pre.filter((l) => !/^#\s/.test(l)), sections: sections.filter((s) => s.title !== 'Acceptance criteria'), criteria,
+      file, path: rel(file), text, pre: pre.filter((l) => !/^#\s/.test(l)), sections: sections.filter((s) => s.title !== 'Acceptance criteria'), criteria, cpuAlt,
     });
   }
 

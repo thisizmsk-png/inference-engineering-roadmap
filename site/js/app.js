@@ -800,9 +800,10 @@
   }
 
   // Criteria met through a project's CPU-only path are labelled as such, never as GPU results.
+  function hasAlt(p, i) { return !!p.cpuPath && (p.cpuAlt || []).indexOf(i) >= 0; }
   function altMet(p) {
     var met = S.criteria[p.id] || [];
-    return p.cpuPath ? (S.critAlt[p.id] || []).filter(function (i) { return met.indexOf(i) >= 0; }) : [];
+    return (S.critAlt[p.id] || []).filter(function (i) { return met.indexOf(i) >= 0 && hasAlt(p, i); });
   }
   function criteriaText(p) {
     var met = (S.criteria[p.id] || []).length, alt = altMet(p).length;
@@ -821,14 +822,14 @@
         '<div class="prose">' + p.brief + '</div>' +
         p.sections.map(function (s) { return '<section class="section" aria-labelledby="' + esc(s.id) + '"><h2 id="' + esc(s.id) + '" tabindex="-1">' + esc(s.title) + '</h2><div class="prose">' + s.html + '</div></section>'; }).join('') +
         '<section class="section" aria-labelledby="acceptance-criteria"><h2 id="acceptance-criteria" tabindex="-1">Acceptance criteria</h2>' +
-        (p.cpuPath ? '<p class="section-note">No GPU? Meet a criterion with its alternate from the <a href="#/project/' + esc(p.id) + '/' + esc(p.cpuPath) + '">CPU-only path</a> and tick <em>Met on the CPU-only path</em> as well, so the credit is labelled CPU alternate.</p>' : '') +
+        (p.cpuPath && (p.cpuAlt || []).length ? '<p class="section-note">No GPU? Meet a criterion with its alternate from the <a href="#/project/' + esc(p.id) + '/' + esc(p.cpuPath) + '">CPU-only path</a> and tick <em>Met on the CPU-only path</em> as well, so the credit is labelled CPU alternate.</p>' : '') +
         '<p class="section-note" id="criteria-count">' + criteriaText(p) + '</p>' +
         '<ul class="criteria">' + p.criteria.map(function (c, i) {
           var id = 'cr-' + p.id + '-' + i;
           var isAlt = alt.indexOf(i) >= 0;
           return '<li' + (isAlt ? ' class="is-alt"' : '') + '><input type="checkbox" id="' + id + '" data-action="criterion" data-p="' + esc(p.id) + '" data-i="' + i + '"' + (met.indexOf(i) >= 0 ? ' checked' : '') + '>' +
             '<div><label for="' + id + '">' + c + '</label>' +
-            (p.cpuPath ? '<div class="alt-row"><input type="checkbox" id="' + id + '-alt" data-action="criterion-alt" data-p="' + esc(p.id) + '" data-i="' + i + '"' + (isAlt ? ' checked' : '') + '><label for="' + id + '-alt">Met on the CPU-only path<span class="sr-only"> (criterion ' + (i + 1) + ')</span></label><span class="alt-tag" id="' + id + '-tag"' + (isAlt ? '' : ' hidden') + '>CPU alternate</span></div>' : '') +
+            (hasAlt(p, i) ? '<div class="alt-row"><input type="checkbox" id="' + id + '-alt" data-action="criterion-alt" data-p="' + esc(p.id) + '" data-i="' + i + '"' + (isAlt ? ' checked' : '') + '><label for="' + id + '-alt">Met on the CPU-only path<span class="sr-only"> (criterion ' + (i + 1) + ')</span></label><span class="alt-tag" id="' + id + '-tag"' + (isAlt ? '' : ' hidden') + '>CPU alternate</span></div>' : '') +
             '</div></li>';
         }).join('') + '</ul></section>' +
         (rel.length ? '<section class="section" aria-labelledby="project-days"><h2 id="project-days">Days that build it</h2><ul class="day-list">' + rel.map(function (d) {
@@ -1380,10 +1381,11 @@
     } else if (a === 'criterion' || a === 'criterion-alt') {
       var pid = el.getAttribute('data-p'), i = +el.getAttribute('data-i');
       var p = projById.get(pid);
+      if (!p || (a === 'criterion-alt' && !hasAlt(p, i))) return;
       var without = function (list) { return (list || []).filter(function (x) { return x !== i; }); };
       var met = without(S.criteria[pid]), alts = without(S.critAlt[pid]);
       var on = el.checked;
-      if (a === 'criterion') { if (on) met.push(i); if (on && (S.critAlt[pid] || []).indexOf(i) >= 0) alts.push(i); }
+      if (a === 'criterion') { if (on) met.push(i); if (on && hasAlt(p, i) && (S.critAlt[pid] || []).indexOf(i) >= 0) alts.push(i); }
       else { if (on) { alts.push(i); met.push(i); } else if ((S.criteria[pid] || []).indexOf(i) >= 0) met.push(i); }
       var num = function (x, y) { return x - y; };
       S.criteria[pid] = met.sort(num);

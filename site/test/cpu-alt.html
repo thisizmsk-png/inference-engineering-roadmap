@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test: CPU alternate credit only where the CPU-only table maps one</title>
+</head>
+<body>
+<!--
+  Browser test for the project page: "Met on the CPU-only path" must appear only on criteria the
+  project's CPU-only table maps, and the app must refuse CPU credit anywhere else, even from a
+  forged control. Serve the repository root (python3 -m http.server) and open
+  /site/test/cpu-alt.html; the page prints PASS or FAIL lines. It clears this origin's saved progress.
+-->
+<pre id="out">running</pre>
+<iframe id="f" title="App under test" style="width:1100px;height:700px;border:1px solid #888"></iframe>
+<script>
+(async function () {
+  var out = document.getElementById('out'), res = [];
+  function ok(c, m) { res.push((c ? 'PASS ' : 'FAIL ') + m); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  var KEY = 'ierm.progress.v1';
+  localStorage.removeItem(KEY);
+  var f = document.getElementById('f');
+  async function open(hash) {
+    if (f.contentDocument && f.contentDocument.querySelector('main')) {
+      f.contentWindow.location.hash = hash; // same page: only the route changes, no new load event
+    } else {
+      f.src = '../index.html' + hash;
+      await new Promise(function (r) { f.onload = r; });
+    }
+    await sleep(400);
+    return f.contentDocument;
+  }
+  function saved() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function forge(doc, pid, i) {
+    // a control the page never offers, sent through the real change handler
+    var box = doc.createElement('input');
+    box.type = 'checkbox'; box.setAttribute('data-action', 'criterion-alt');
+    box.setAttribute('data-p', pid); box.setAttribute('data-i', String(i));
+    // beside the real boxes, so the event reaches the view's change handler
+    doc.querySelector('[data-action="criterion"]').parentNode.appendChild(box);
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    box.remove();
+  }
+
+  var doc = await open('#/project/P5');
+  var crit = doc.querySelectorAll('[data-action="criterion"]');
+  ok(crit.length === 9, 'P5 shows nine criteria (' + crit.length + ')');
+  ok(doc.querySelectorAll('[data-action="criterion-alt"]').length === 0, 'P5 offers no "Met on the CPU-only path" box');
+  var labels = Array.prototype.map.call(crit, function (c) { return (c.closest('li') || c.parentNode).textContent; });
+  var design = labels.findIndex(function (t) { return /DESIGN\.md/.test(t) && /goals/.test(t); });
+  var review = labels.findIndex(function (t) { return /reviewed/.test(t); });
+  ok(design >= 0 && review >= 0, 'found the design-doc and peer-review criteria');
+  forge(doc, 'P5', design);
+  forge(doc, 'P5', review);
+  await sleep(150);
+  var s = saved();
+  ok(!((s.criteria || {}).P5 || []).length, 'forged CPU ticks do not mark P5 design or peer review as met');
+  ok(!((s.critAlt || {}).P5 || []).length, 'forged CPU ticks record no CPU alternate credit on P5');
+  var c = doc.querySelectorAll('[data-action="criterion"]')[review];
+  c.click(); await sleep(150);
+  s = saved();
+  ok(((s.criteria || {}).P5 || []).indexOf(review) >= 0 && !((s.critAlt || {}).P5 || []).length, 'ticking peer review itself counts it as met, never as CPU alternate');
+
+  doc = await open('#/project/P4');
+  var alts = doc.querySelectorAll('[data-action="criterion-alt"]');
+  ok(alts.length === doc.querySelectorAll('[data-action="criterion"]').length && alts.length === 6, 'P4 offers the CPU box on all six criteria');
+  alts[2].click(); await sleep(150);
+  s = saved();
+  ok(((s.critAlt || {}).P4 || []).indexOf(2) >= 0 && ((s.criteria || {}).P4 || []).indexOf(2) >= 0, 'P4 criterion 3 can be met on the CPU-only path');
+
+  localStorage.removeItem(KEY);
+  out.textContent = 'done:\n' + res.join('\n');
+})().catch(function (e) { document.getElementById('out').textContent = 'done: ERROR ' + e; });
+</script>
+</body>
+</html>

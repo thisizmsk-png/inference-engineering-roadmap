@@ -57,3 +57,41 @@ test('P4 exposes six criteria and its CPU-only table gives one alternate per cri
   const rows = section.split('\n').filter((l) => l.startsWith('|')).slice(2);
   assert.equal(rows.length, p4.criteria.length, 'one CPU alternate row per criterion');
 });
+
+test('CPU alternate credit is offered only where the CPU-only table maps an alternate', () => {
+  const p4 = C.projects.find((p) => p.id === 'P4');
+  assert.deepEqual([...p4.cpuAlt], [0, 1, 2, 3, 4, 5], 'every P4 criterion has a mapped CPU alternate');
+  const p5 = C.projects.find((p) => p.id === 'P5');
+  const design = p5.criteria.findIndex((c) => /DESIGN\.md/.test(c) && /goals/.test(c));
+  const review = p5.criteria.findIndex((c) => /reviewed/.test(c));
+  assert.ok(design >= 0 && review >= 0);
+  assert.ok(!p5.cpuAlt.includes(design), 'P5 design doc cannot be met on the CPU-only path');
+  assert.ok(!p5.cpuAlt.includes(review), 'P5 peer review cannot be met on the CPU-only path');
+  for (const p of C.projects) {
+    assert.ok(p.cpuAlt.every((i) => Number.isInteger(i) && i >= 0 && i < p.criteria.length), p.id);
+    if (!p.cpuPath) assert.equal(p.cpuAlt.length, 0, `${p.id} has no CPU-only path, so no alternates`);
+  }
+});
+
+test('parser maps table rows to criteria in order, skips "none" rows and flags a row-count mismatch', async () => {
+  const { loadCourse } = await import(path.join(ROOT, 'tools/lib/course.mjs'));
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ierm-cpualt-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'days'));
+    fs.mkdirSync(path.join(dir, 'projects'));
+    const proj = (id, rows) => [
+      '---', `id: ${id}`, 'title: Fixture', 'phase: 1', 'weeks: [1]', '---', '', `# ${id} · Fixture`, '',
+      '## Acceptance criteria', '', '- [ ] One on a GPU.', '- [ ] Write the design doc.', '- [ ] Two on a GPU.', '',
+      '## CPU-only path', '', '| GPU criterion | CPU alternate | Label |', '|---|---|---|', ...rows, '',
+    ].join('\n');
+    fs.writeFileSync(path.join(dir, 'projects/P8-ok.md'), proj('P8', ['| One | Run it on CPU | measured (CPU) |', '| Design | none | |', '| Two | Estimate it | estimated |']));
+    fs.writeFileSync(path.join(dir, 'projects/P9-short.md'), proj('P9', ['| One | Run it on CPU | measured (CPU) |']));
+    const c = loadCourse(dir);
+    assert.deepEqual(c.projects.find((p) => p.id === 'P8').cpuAlt, [0, 2]);
+    assert.ok(c.problems.some((x) => /P9-short\.md$/.test(x.file) && /1 row\(s\) but there are 3/.test(x.msg)), 'row-count mismatch is an error');
+    assert.ok(!c.problems.some((x) => /P8-ok\.md$/.test(x.file) && /CPU-only/.test(x.msg)));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

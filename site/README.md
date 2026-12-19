@@ -21,7 +21,9 @@ storage. The Markdown pages in `days/` remain the source of truth and work witho
 - **Keyboard**: press `?` for the shortcuts (`j`/`k` steps, `x` tick, `t` timer, `o` open,
   `s` session, `n`/`p` stages). They can be switched off in that list.
 - **Course map**: every day as a cell, by phase and week, with status shown by shape and text.
-- **Projects**: acceptance criteria you can tick off.
+- **Projects**: acceptance criteria you can tick off. Where a project's CPU-only table maps an
+  alternate to a criterion, a second box, *Met on the CPU-only path*, labels that credit
+  **CPU alternate**; criteria without a mapped alternate (a design doc, a peer review) never get it.
 - **Glossary**: linked terms open a short definition in place.
 - **Search**: full text across days, projects and the glossary.
 - **Progress**: ten-week calendar, log history, back-filling a missed log, export and import
@@ -33,6 +35,14 @@ storage. The Markdown pages in `days/` remain the source of truth and work witho
   lessons (a catch-up day doing R1 and R2): each keeps its own line, minutes and details.
   Tests for this logic, including a round trip through the command-line tool:
   `node --test site/test/logcore.test.mjs`.
+
+## Tests
+
+Node tests, from the repository root: `node --test site/test/logcore.test.mjs site/test/course-data.test.mjs`.
+Browser tests: serve the repository root (`python3 -m http.server`) and open
+`/site/test/scroll-focus.html` (code blocks stay reachable by keyboard after resize and zoom) or
+`/site/test/cpu-alt.html` (CPU alternate credit only where it is mapped; clears saved progress
+for that origin). Each page prints PASS or FAIL lines.
 
 ## Rebuilding the data
 

@@ -353,6 +353,14 @@ checkable by the learner (a test passes, a number is measured, a file exists).
 - [ ] p50 and p99 latency for 1, 8 and 32 concurrent requests are recorded in `RESULTS.md`.
 ```
 
+Optional `## CPU-only path`: how to meet GPU criteria without a GPU. To let learners claim
+**alternate credit** for a criterion, give the section a table whose first header cell names the
+criterion (`| GPU criterion | CPU alternate | Label |`), with one row per acceptance criterion in
+the same order; write `none` in the alternate cell where there is no alternate. The app offers
+*Met on the CPU-only path* only on rows with an alternate. Prose without such a table explains the
+CPU route but grants no alternate credit. The checker errors when the row count differs from the
+number of criteria.
+
 ## 7. Marker blocks the generator fills
 
 | Marker pair | Where | Generator writes |
