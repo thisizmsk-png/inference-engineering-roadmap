@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test: sideways-scrolling code stays keyboard reachable</title>
+</head>
+<body>
+<!--
+  Browser test for WCAG 2.1.1 with 1.4.10: a code block that scrolls sideways must be reachable by
+  Tab, also after the window narrows (resize or zoom) and after collapsed step notes open.
+  Serve the repository root (python3 -m http.server) and open /site/test/scroll-focus.html;
+  the page prints PASS or FAIL lines. It uses only this repository's files.
+-->
+<pre id="out">running</pre>
+<iframe id="f" title="App under test" style="width:1280px;height:700px;border:1px solid #888"></iframe>
+<script>
+(async function () {
+  var out = document.getElementById('out'), res = [];
+  function ok(c, m) { res.push((c ? 'PASS ' : 'FAIL ') + m); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  var f = document.getElementById('f');
+  f.src = '../index.html#/day/R1';
+  await new Promise(function (r) { f.onload = r; });
+  await sleep(500);
+  var doc = f.contentDocument;
+  function blocks() {
+    return Array.prototype.map.call(doc.querySelectorAll('.step pre'), function (p) {
+      var d = p.closest('details');
+      return { p: p, open: !d || d.open, scrolls: p.scrollWidth > p.clientWidth + 1 };
+    });
+  }
+  ok(blocks().length >= 2, 'Day R1 has code blocks in at least two steps');
+  ok(blocks().every(function (b) { return !b.scrolls || b.p.tabIndex === 0; }), 'wide window: every scrolling block is focusable');
+  f.style.width = '375px';
+  await sleep(400);
+  var narrow = blocks().filter(function (b) { return b.open; });
+  ok(narrow.some(function (b) { return b.scrolls; }), 'narrow window: at least one open block scrolls sideways');
+  ok(narrow.every(function (b) { return !b.scrolls || b.p.tabIndex === 0; }), 'narrow window: every open scrolling block is focusable');
+  Array.prototype.forEach.call(doc.querySelectorAll('details.step-more:not([open]) > summary'), function (s) { s.click(); });
+  await sleep(400);
+  var opened = blocks();
+  ok(opened.every(function (b) { return b.open; }), 'all step notes opened');
+  ok(opened.every(function (b) { return !b.scrolls || b.p.tabIndex === 0; }), 'after opening notes: every scrolling block is focusable');
+  f.style.width = '1280px';
+  await sleep(400);
+  ok(blocks().every(function (b) { return b.scrolls || b.p.tabIndex !== 0 || !b.p.hasAttribute('data-scroll-focus'); }), 'wide again: blocks that stopped scrolling drop the extra Tab stop');
+  out.textContent = 'done:\n' + res.join('\n');
+})().catch(function (e) { document.getElementById('out').textContent = 'done: ERROR ' + e; });
+</script>
+</body>
+</html>

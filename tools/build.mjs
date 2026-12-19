@@ -316,6 +316,8 @@ function siteData(course, idx, siteDir) {
     return {
       id: p.id, title: p.title, phase: p.phase, weeks: p.weeks, path: p.path, brief, sections,
       criteria: p.criteria.map((c) => md(c.md, p.file).replace(/^<p>([\s\S]*?)<\/p>$/, '$1')),
+      // A "CPU-only path" section offers alternates for GPU criteria; the app labels that credit.
+      cpuPath: (sections.find((s) => s.title === 'CPU-only path') || {}).id || null,
       text: textOf(`${p.title} ${brief} ${sections.map((s) => s.html).join(' ')}`),
     };
   });

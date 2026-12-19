@@ -597,6 +597,11 @@ a.cell:hover { border-color: var(--text); color: var(--text); }
 .criteria li:last-child { border-bottom: 1px solid var(--rule); }
 .criteria input { margin-top: 0.2rem; }
 .criteria label { font-weight: 400; cursor: pointer; }
+.alt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin-top: 0.45rem; font-size: 0.92rem; color: var(--muted); }
+.alt-row input { margin: 0; }
+.alt-row label { color: var(--muted); }
+.alt-tag { font-size: 0.8rem; font-weight: 700; color: var(--warn-text); border: 1px solid currentColor; border-radius: var(--radius-cell); padding: 0.05rem 0.45rem; }
+.alt-tag[hidden] { display: none; }
 
 .glossary { max-width: var(--measure); margin: 0; }
 .glossary dt { font-weight: 650; margin-top: 1.25rem; scroll-margin-top: 1rem; }

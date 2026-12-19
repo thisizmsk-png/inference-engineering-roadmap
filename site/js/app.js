@@ -38,7 +38,7 @@
     return {
       v: 1,
       steps: obj(o.steps), done: obj(o.done), log: obj(o.log), notes: obj(o.notes),
-      cards: obj(o.cards), criteria: obj(o.criteria), tasks: obj(o.tasks),
+      cards: obj(o.cards), criteria: obj(o.criteria), critAlt: obj(o.critAlt), tasks: obj(o.tasks),
       settings: Object.assign({ theme: 'system' }, obj(o.settings)),
     };
   }
@@ -790,16 +790,27 @@
       html: '<div class="page-head"><h1 tabindex="-1">Projects</h1><p class="lede">Each project has acceptance criteria you can check off as you meet them.</p></div>' +
         (C.projects.length ? '<ul class="rows">' + C.projects.map(function (p) {
           var met = (S.criteria[p.id] || []).length;
+          var alt = altMet(p).length;
           var rel = days.filter(function (d) { return d.project === p.id; });
           return '<li><a class="row-title" href="#/project/' + esc(p.id) + '">' + esc(p.id + ' · ' + p.title) + '</a>' +
             '<p class="row-meta">' + (p.phase != null && phaseByN.get(p.phase) ? esc(phaseName(phaseByN.get(p.phase))) + '. ' : '') +
-            (p.weeks.length ? 'Weeks ' + p.weeks.join(' to ') + '. ' : '') + met + ' of ' + p.criteria.length + ' criteria met' + (rel.length ? ', ' + plural(rel.length, 'day') + ' of work' : '') + '.</p></li>';
+            (p.weeks.length ? 'Weeks ' + p.weeks.join(' to ') + '. ' : '') + met + ' of ' + p.criteria.length + ' criteria met' + (alt ? ' (' + alt + ' on the CPU-only path)' : '') + (rel.length ? ', ' + plural(rel.length, 'day') + ' of work' : '') + '.</p></li>';
         }).join('') + '</ul>' : '<div class="empty"><p>No projects yet.</p></div>'),
     };
   }
 
+  // Criteria met through a project's CPU-only path are labelled as such, never as GPU results.
+  function altMet(p) {
+    var met = S.criteria[p.id] || [];
+    return p.cpuPath ? (S.critAlt[p.id] || []).filter(function (i) { return met.indexOf(i) >= 0; }) : [];
+  }
+  function criteriaText(p) {
+    var met = (S.criteria[p.id] || []).length, alt = altMet(p).length;
+    return met + ' of ' + p.criteria.length + ' met' + (alt ? ', ' + alt + ' of them on the CPU-only path (CPU alternate, not a GPU result)' : '') + '.';
+  }
   function viewProject(p, anchor) {
     var met = S.criteria[p.id] || [];
+    var alt = altMet(p);
     var rel = days.filter(function (d) { return d.project === p.id; });
     currentView = {};
     return {
@@ -810,10 +821,15 @@
         '<div class="prose">' + p.brief + '</div>' +
         p.sections.map(function (s) { return '<section class="section" aria-labelledby="' + esc(s.id) + '"><h2 id="' + esc(s.id) + '" tabindex="-1">' + esc(s.title) + '</h2><div class="prose">' + s.html + '</div></section>'; }).join('') +
         '<section class="section" aria-labelledby="acceptance-criteria"><h2 id="acceptance-criteria" tabindex="-1">Acceptance criteria</h2>' +
-        '<p class="section-note" id="criteria-count">' + met.length + ' of ' + p.criteria.length + ' met.</p>' +
+        (p.cpuPath ? '<p class="section-note">No GPU? Meet a criterion with its alternate from the <a href="#/project/' + esc(p.id) + '/' + esc(p.cpuPath) + '">CPU-only path</a> and tick <em>Met on the CPU-only path</em> as well, so the credit is labelled CPU alternate.</p>' : '') +
+        '<p class="section-note" id="criteria-count">' + criteriaText(p) + '</p>' +
         '<ul class="criteria">' + p.criteria.map(function (c, i) {
           var id = 'cr-' + p.id + '-' + i;
-          return '<li><input type="checkbox" id="' + id + '" data-action="criterion" data-p="' + esc(p.id) + '" data-i="' + i + '"' + (met.indexOf(i) >= 0 ? ' checked' : '') + '><label for="' + id + '">' + c + '</label></li>';
+          var isAlt = alt.indexOf(i) >= 0;
+          return '<li' + (isAlt ? ' class="is-alt"' : '') + '><input type="checkbox" id="' + id + '" data-action="criterion" data-p="' + esc(p.id) + '" data-i="' + i + '"' + (met.indexOf(i) >= 0 ? ' checked' : '') + '>' +
+            '<div><label for="' + id + '">' + c + '</label>' +
+            (p.cpuPath ? '<div class="alt-row"><input type="checkbox" id="' + id + '-alt" data-action="criterion-alt" data-p="' + esc(p.id) + '" data-i="' + i + '"' + (isAlt ? ' checked' : '') + '><label for="' + id + '-alt">Met on the CPU-only path<span class="sr-only"> (criterion ' + (i + 1) + ')</span></label><span class="alt-tag" id="' + id + '-tag"' + (isAlt ? '' : ' hidden') + '>CPU alternate</span></div>' : '') +
+            '</div></li>';
         }).join('') + '</ul></section>' +
         (rel.length ? '<section class="section" aria-labelledby="project-days"><h2 id="project-days">Days that build it</h2><ul class="day-list">' + rel.map(function (d) {
           var st = dayStatus(d);
@@ -1108,6 +1124,15 @@
       if (el.tagName !== 'PRE') el.removeAttribute('role');
     }
   }
+  // Backstops for the observer: a closed <details> keeps its last layout, so re-check when one
+  // opens, and re-check everything after the window is resized or zoomed.
+  function resyncScrollable(root) { (root || view).querySelectorAll('pre, .table-wrap').forEach(syncScrollable); }
+  view.addEventListener('toggle', function (e) { if (e.target.open) resyncScrollable(e.target); }, true);
+  var resyncTimer = 0;
+  window.addEventListener('resize', function () {
+    window.cancelAnimationFrame(resyncTimer);
+    resyncTimer = window.requestAnimationFrame(function () { resyncScrollable(); });
+  });
   function markScrollable(root) {
     if (scrollObs && root === view) scrollObs.disconnect(); // drop boxes from the previous render
     root.querySelectorAll('pre, .table-wrap').forEach(function (el) {
@@ -1352,14 +1377,27 @@
       S.tasks[d.id] = tl.sort();
       save();
       announce(el.checked ? 'Ticked.' : 'Unticked.');
-    } else if (a === 'criterion') {
+    } else if (a === 'criterion' || a === 'criterion-alt') {
       var pid = el.getAttribute('data-p'), i = +el.getAttribute('data-i');
-      var met = (S.criteria[pid] || []).filter(function (x) { return x !== i; });
-      if (el.checked) met.push(i);
-      S.criteria[pid] = met.sort(function (x, y) { return x - y; });
-      save();
       var p = projById.get(pid);
-      var txt = met.length + ' of ' + p.criteria.length + ' met.';
+      var without = function (list) { return (list || []).filter(function (x) { return x !== i; }); };
+      var met = without(S.criteria[pid]), alts = without(S.critAlt[pid]);
+      var on = el.checked;
+      if (a === 'criterion') { if (on) met.push(i); if (on && (S.critAlt[pid] || []).indexOf(i) >= 0) alts.push(i); }
+      else { if (on) { alts.push(i); met.push(i); } else if ((S.criteria[pid] || []).indexOf(i) >= 0) met.push(i); }
+      var num = function (x, y) { return x - y; };
+      S.criteria[pid] = met.sort(num);
+      S.critAlt[pid] = alts.sort(num);
+      save();
+      // keep the pair of boxes and the tag in step without re-rendering (focus stays put)
+      var base = 'cr-' + pid + '-' + i;
+      var main = document.getElementById(base), altBox = document.getElementById(base + '-alt'), tag = document.getElementById(base + '-tag');
+      var isMet = met.indexOf(i) >= 0, isAlt = isMet && alts.indexOf(i) >= 0;
+      if (main) main.checked = isMet;
+      if (altBox) altBox.checked = isAlt;
+      if (tag) tag.hidden = !isAlt;
+      if (main) main.closest('li').classList.toggle('is-alt', isAlt);
+      var txt = criteriaText(p);
       document.getElementById('criteria-count').textContent = txt;
       announce(txt);
     } else if (a === 'theme') {
