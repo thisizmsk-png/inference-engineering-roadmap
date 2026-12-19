@@ -114,8 +114,11 @@ Nsight Compute and vLLM. Install from each project's official instructions.
 Solutions marked *tested* in [exercises/solutions/](exercises/solutions/) were compiled and
 run during authoring with Apple Clang and Python 3.9 (standard library only) on an ARM64
 laptop. PyTorch, CUDA and Triton solutions were written against the official documentation
-but could not be executed in the authoring environment; they are marked *untested* and are
-exactly the kind of thing the course teaches you to verify.
+but could not be executed in the authoring environment. The PyTorch, transformers and
+Triton-interpreter ones are marked *untested locally; CI-verified once pushed*: a CPU workflow
+([.github/workflows/solutions.yml](.github/workflows/solutions.yml)) runs them, with every other
+solution, on each push. The CUDA kernels stay *untested* until someone runs them on a GPU, which
+is exactly the kind of thing the course teaches you to verify.
 
 ## License
 

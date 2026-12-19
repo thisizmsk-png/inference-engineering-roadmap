@@ -1,0 +1,54 @@
+# Runs the reference solutions on a CPU runner. The PyTorch, transformers and Triton files were
+# never executed in the authoring environment (no installs allowed there); this workflow is what
+# verifies them once the repository is pushed. No GPU: kernels.cu still needs a CUDA machine.
+name: solutions
+
+on:
+  push:
+    paths: ["exercises/solutions/**", ".github/workflows/solutions.yml"]
+  pull_request:
+    paths: ["exercises/solutions/**", ".github/workflows/solutions.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stdlib:
+    name: stdlib Python and C/C++
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sh exercises/solutions/ci.sh stdlib
+
+  torch:
+    name: PyTorch, transformers and Triton interpreter (CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU-only PyTorch and libraries
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers safetensors huggingface_hub numpy triton
+          python -m pip freeze > pip-freeze.txt
+      - name: Cache Hugging Face downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-gpt2-v1
+      - run: sh exercises/solutions/ci.sh torch
+      - name: Keep the exact versions that were tested
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pip-freeze
+          path: pip-freeze.txt

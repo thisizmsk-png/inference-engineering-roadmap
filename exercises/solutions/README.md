@@ -33,9 +33,9 @@ the standard library only, on an ARM64 laptop, December 2026. Your numbers will 
 | [pool_latency.cpp](p2/pool_latency.cpp) | 34 | Thread pool under open-loop Poisson load; p50/p90/p99 versus utilization | tested |
 | [rope.py](p2/rope.py) | 43 | RoPE's relative-position property | tested |
 | [sampling.py](p2/sampling.py) | 47 | Greedy, temperature, top-k, top-p | tested |
-| [attention.py](p2/attention.py) | 41 | Causal attention versus `scaled_dot_product_attention` | untested (needs PyTorch) |
-| [gpt2.py](p2/gpt2.py) | 46–55 | GPT-2 from tensors, KV cache, left-padded batching; `check`, `cache` and `batch` assert logits within 1e-3, argmax and greedy tokens on 3 prompts and exit 1 on any mismatch | untested (needs PyTorch; compiles) |
-| [export_gpt2.py](p2/export_gpt2.py) | 59 | Writes the IEG2 weight format with `[out, in]` linear weights | untested (needs PyTorch) |
+| [attention.py](p2/attention.py) | 41 | Causal attention versus `scaled_dot_product_attention` | untested locally; CI-verified once pushed (`ci.sh torch`) |
+| [gpt2.py](p2/gpt2.py) | 46–55 | GPT-2 from tensors, KV cache, left-padded batching; `check`, `cache` and `batch` assert logits within 1e-3, argmax and greedy tokens on 3 prompts and exit 1 on any mismatch | untested locally; CI-verified once pushed (`ci.sh torch`) |
+| [export_gpt2.py](p2/export_gpt2.py) | 59 | Writes the IEG2 weight format with `[out, in]` linear weights | untested locally; CI-verified once pushed (`ci.sh torch`) |
 | [make_random_weights.py](p2/make_random_weights.py) | 60 | A random GPT-2-shaped model in IEG2, standard library only | tested |
 | [gpt2.cpp](p2/gpt2.cpp) | 60–62 | C++ GPT-2: `mmap` loader, KV cache, persistent thread pool, self-test against a full recompute | tested on random weights (12 layers, d = 768) |
 
@@ -52,7 +52,7 @@ stored weights `[in, out]` and split outputs across threads did not speed up at 
 | [quant.py](p3/quant.py) | 71–80 | Format decoding (fp32, fp16, bf16, E4M3, E5M2), int8/int4 at three granularities, int4 packing, outliers with decomposition and smoothing, FP8 simulation, activation-aware scaling | tested (`python3 quant.py`) |
 | [int8_gemv.cpp](p3/int8_gemv.cpp) | 76 | Weight-only INT8 GEMV with per-row scales versus FP32, across thread counts | tested |
 | [online_softmax.py](p3/online_softmax.py) | 85–86 | Online softmax, the merge rule, tiled attention matching naive attention (causal and not) | tested |
-| [ppl.py](p3/ppl.py) | 73, 75, 79–81 | Sliding-window perplexity plus masked KL and top-1 vs fp32 with fake-quantized weights (int8, int4 grouped, FP8) and KV cache; tied head excluded by storage identity; `--selftest` fixture for KL and top-1 | untested (needs PyTorch and `transformers`; compiles) |
+| [ppl.py](p3/ppl.py) | 73, 75, 79–81 | Sliding-window perplexity plus masked KL and top-1 vs fp32 with fake-quantized weights (int8, int4 grouped, FP8) and KV cache; tied head excluded by storage identity; `--selftest` fixture for KL and top-1 | untested locally; CI-verified once pushed (`ci.sh torch`) |
 
 Measured during authoring with `int8_gemv` on an 8,192 × 8,192 GEMV (a 12-core laptop):
 
@@ -75,10 +75,17 @@ itself was not run during authoring.
 | [gpu_sim.py](p4/gpu_sim.py) | 93, 99, 100, 108 | Sectors per warp access, shared-memory bank conflicts, occupancy limits for A100, L4 and H100 | tested |
 | [split_k_attention.py](p4/split_k_attention.py) | 117, 122 | Split-K decode attention with the merge step; a paged KV cache read through block tables | tested |
 | [kernels.cu](p4/kernels.cu) | 97–107, 109, 120 | SAXPY, transpose (naive, tiled, padded), reductions, online softmax, matmul (naive, tiled, cuBLAS), INT8 GEMV; every variant checked immediately on a NaN-poisoned buffer, non-finite values rejected, transpose at n = 1000 and reduce at n = 1,000,003 test the guards, `inject` mode proves a wrong kernel fails | untested (no NVIDIA GPU or nvcc during authoring; host and device syntax checked with clang against stub headers) |
-| [triton_kernels.py](p4/triton_kernels.py) | 97, 104, 111, 118 | Vector add, fused softmax, autotuned matmul, causal flash-attention forward; `--cpu` runs under `TRITON_INTERPRET=1`, where the matmul skips autotuning and uses one fixed config | untested (no Triton during authoring; py_compile OK) |
+| [triton_kernels.py](p4/triton_kernels.py) | 97, 104, 111, 118 | Vector add, fused softmax, autotuned matmul, causal flash-attention forward; `--cpu` runs under `TRITON_INTERPRET=1`, where the matmul skips autotuning and uses one fixed config | untested locally; CI-verified once pushed (`ci.sh torch`) |
 
 The untested files were reviewed by hand for indexing, masking and synchronization, but expect
 to fix small problems on first compile. Their built-in checks tell you whether they work.
+
+[ci.sh](ci.sh) runs every check above: `sh ci.sh stdlib` needs nothing beyond Python and a C/C++
+compiler (it passed on the authoring laptop), and `sh ci.sh torch` runs the PyTorch, transformers
+and Triton-interpreter files on a CPU. The GitHub Actions workflow
+[solutions.yml](../../.github/workflows/solutions.yml) runs both on every push that touches this
+folder and keeps the exact package versions as an artifact. `kernels.cu` and the Triton GPU path
+still need a CUDA machine.
 
 ## P5 · A streaming LLM serving engine (`p5/`)
 
