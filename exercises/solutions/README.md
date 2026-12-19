@@ -80,11 +80,15 @@ itself was not run during authoring.
 The untested files were reviewed by hand for indexing, masking and synchronization, but expect
 to fix small problems on first compile. Their built-in checks tell you whether they work.
 
-[ci.sh](ci.sh) runs every built-in check that needs no GPU. `sh ci.sh stdlib` needs nothing beyond
-Python and a C/C++ compiler (it passed on the authoring laptop): it runs the stdlib Python files,
-which fail on a wrong result, and compiles every C/C++ file in P1 to P3 with warnings as errors.
-Only the programs with a pass/fail self-test are run; the rest are timing tools whose output you
-read yourself. `blas_sgemm.cpp` is skipped, with a message, where no BLAS library is installed.
+[ci.sh](ci.sh) runs the built-in checks that need no GPU. `sh ci.sh stdlib` needs nothing beyond
+Python and a C/C++ compiler (it passed on the authoring laptop). It runs every stdlib Python file:
+most exit nonzero on a wrong result, while `fp_formats.py` and `sampling.py` only print a table,
+so for them CI is a smoke run (they execute without error) and you read the output yourself;
+`roofline.py` and `make_random_weights.py` just have to produce their files. It compiles every
+C/C++ file in P1 to P3 with warnings as errors, runs the three with a pass/fail gate (`matmul`,
+`gpt2` and `int8_gemv` at 512 × 512), and smoke-runs `mmap_load`, `queue_test` and `spsc_ring`;
+the other C/C++ files are timing tools whose output you read yourself. `blas_sgemm.cpp` is skipped, with a message,
+where no BLAS library is installed.
 `sh ci.sh torch` runs the PyTorch, transformers and Triton-interpreter files on a CPU. The GitHub Actions workflow
 [solutions.yml](../../.github/workflows/solutions.yml) runs both on every push that touches this
 folder and keeps the exact package versions as an artifact. `kernels.cu` and the Triton GPU path

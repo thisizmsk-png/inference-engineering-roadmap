@@ -7,6 +7,8 @@
 #   sh exercises/solutions/ci.sh torch    # the PyTorch, transformers and Triton-interpreter files
 #                                         # (needs CPU torch, transformers, safetensors, triton)
 #
+# fp_formats.py, sampling.py, mmap_load, queue_test and spsc_ring are smoke runs: they must run
+# without error, but have no pass/fail check on their output.
 # Not covered: p4/kernels.cu and the Triton GPU path (need a CUDA machine), and blas_sgemm.cpp
 # where no BLAS is installed (the script prints SKIP). Most C/C++ timing programs are compiled
 # but not run, because their output is a measurement, not a pass/fail result.
@@ -62,6 +64,7 @@ stdlib() {
     "$OUT/matmul" selftest
     "$OUT/matmul" all 256 2 > /dev/null
     "$OUT/gpt2" selftest "$OUT/tiny.bin"
+    "$OUT/int8_gemv" 512 512 5 2 > /dev/null   # exits 1 if int8 output drifts > 1e-2 from fp32
     "$OUT/mmap_load" "$OUT/tiny.bin" > /dev/null
     "$OUT/queue_test" > /dev/null
     "$OUT/spsc_ring" > /dev/null
