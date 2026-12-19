@@ -156,6 +156,23 @@ git rebase --continue      # or git commit, if you used git pull without --rebas
 
 The page is rebuilt from the folders every time, so either side's version is fine to start from.
 
+### Peer reviews (Days 154 and 170)
+
+Two days in the course ask you to review your buddy's work and have yours reviewed. P5,
+P6 and the [SDE-2 bar](SDE2-LEVEL.md) count these reviews.
+
+- **Day 154:** send your buddy a link to your P5 `DESIGN.md` and review theirs.
+- **Day 170:** open your capstone integration as a pull request in your own fork. Add
+  your buddy as a reviewer, or send them the link, and review their pull request.
+
+Each review is at least five written comments against
+[P6's design-review checklist](projects/P6-capstone.md#design-review-checklist). Answer
+every comment, then copy the thread with your answers into that project's `DESIGN.md`.
+
+**No buddy yet?** Ask on your fork's buddy page, or open an issue in the course repository
+saying which day you are on. Until someone answers, follow the fallback in
+[Day 154, step 6](days/05-serving/day-154.md#steps).
+
 ## 6. One fork each: seeing your friend's log
 
 Add your friend's fork as a read-only remote once. Then copy their folder in whenever you
